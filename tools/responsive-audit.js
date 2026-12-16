@@ -44,7 +44,7 @@
         var f = document.createElement('iframe');
         f.style.cssText = 'position:fixed;left:-99999px;top:0;border:0;height:1400px;width:' + w + 'px';
         document.body.appendChild(f);
-        return new Promise(function (res) { f.onload = res; f.src = '/Tabungan_santri' + paths[pi]; })
+        return new Promise(function (res) { f.onload = res; f.src = '/FidaPay' + paths[pi]; })
           .then(function () { return new Promise(function (res) { setTimeout(res, 1100); }); })
           .then(function () {
             var r;

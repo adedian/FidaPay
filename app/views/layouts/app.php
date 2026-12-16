@@ -24,7 +24,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
     <a class="brand" href="<?= e(url('/dashboard')) ?>">
         <?php $this->partial('partials/brand'); ?>
-        <span class="brand-name">Tabungan Santri<?php if ($school !== ''): ?><span class="brand-sub"><?= e($school) ?></span><?php endif; ?></span>
+        <span class="brand-name">FidaPay<?php if ($school !== ''): ?><span class="brand-sub"><?= e($school) ?></span><?php endif; ?></span>
     </a>
 
     <nav class="sidebar-scroll">
@@ -48,8 +48,8 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
 
 <div class="main">
     <header class="topbar">
-        <a class="topbar-brand" href="<?= e(url('/dashboard')) ?>" aria-label="Tabungan Santri — ke Dashboard">
-            <?php $this->partial('partials/brand'); ?><span class="topbar-brand-name">Tabungan Santri</span>
+        <a class="topbar-brand" href="<?= e(url('/dashboard')) ?>" aria-label="FidaPay — ke Dashboard">
+            <?php $this->partial('partials/brand'); ?><span class="topbar-brand-name">FidaPay</span>
         </a>
         <button type="button" class="btn btn-ghost btn-icon menu-btn" data-sidebar-toggle aria-expanded="false" aria-controls="sidebar" aria-label="Buka menu">
             <?= icon('menu', 'icon-lg') ?>
@@ -92,7 +92,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
         <?php endif; ?>
         <?= $content ?>
     </main>
-    <footer class="app-credit">Sistem Tabungan Santri &middot; dibuat oleh <strong><?= e(config('app.author')) ?></strong></footer>
+    <footer class="app-credit">FidaPay &middot; dibuat oleh <strong><?= e(config('app.author')) ?></strong></footer>
 </div>
 
 <div class="toast-region" id="toast-region" aria-live="polite"></div>

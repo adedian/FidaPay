@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Hasil di deploy/ (di-ignore Git):
  *   htdocs/               isi folder yang diunggah ke htdocs lewat FTP (app, public, routes, storage kosong, .htaccess khusus hosting)
- *   tabungan-santri-htdocs.zip   isi yang sama (untuk arsip)
+ *   fidapay-htdocs.zip   isi yang sama (untuk arsip)
  *   hosting-schema.sql    skema database tanpa CREATE DATABASE/USE (impor lewat phpMyAdmin pada database yang sudah dibuat di panel)
  *   hosting-admin.sql     satu akun Super Admin dengan kata sandi sementara ACAK (ganti segera setelah login)
  *   PANDUAN-HOSTING.md    langkah demi langkah
@@ -75,7 +75,7 @@ declare(strict_types=1);
 return [
     'host'     => 'ISI_HOST_MYSQL',       // mis. sql123.infinityfree.com (BUKAN localhost)
     'port'     => 3306,
-    'name'     => 'ISI_NAMA_DATABASE',    // mis. if0_12345678_tabungan
+    'name'     => 'ISI_NAMA_DATABASE',    // mis. if0_12345678_fidapay
     'user'     => 'ISI_PENGGUNA_MYSQL',   // mis. if0_12345678
     'password' => 'ISI_KATA_SANDI',
     'charset'  => 'utf8mb4',
@@ -104,7 +104,7 @@ file_put_contents($web . '/public/install.php', str_replace('__SETUP_KEY_SHA256_
 // Jalur SATU BERKAS: untuk kasus seluruh proyek sudah terunggah ke htdocs/<folder>/ — cukup unggah install.php ke folder public-nya
 @mkdir($out . '/satu-berkas', 0775, true);
 copy($web . '/public/install.php', $out . '/satu-berkas/install.php');
-file_put_contents($out . '/satu-berkas/ALIHKAN-AKAR.htaccess', "# OPSIONAL: simpan sebagai .htaccess di htdocs (di luar folder proyek) agar alamat utama menuju aplikasi.\n# Ganti Tabungan_santri bila nama folder proyek di hosting berbeda.\nRewriteEngine On\nRewriteCond %{REQUEST_URI} !^/Tabungan_santri/\nRewriteRule ^(.*)$ /Tabungan_santri/$1 [R=302,L]\n");
+file_put_contents($out . '/satu-berkas/ALIHKAN-AKAR.htaccess', "# OPSIONAL: simpan sebagai .htaccess di htdocs (di luar folder proyek) agar alamat utama menuju aplikasi.\n# Ganti FidaPay bila nama folder proyek di hosting berbeda.\nRewriteEngine On\nRewriteCond %{REQUEST_URI} !^/FidaPay/\nRewriteRule ^(.*)$ /FidaPay/$1 [R=302,L]\n");
 
 // Super Admin awal dengan kata sandi sementara acak (jalur manual lewat phpMyAdmin; pemasang web tidak memakainya)
 $alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -118,7 +118,7 @@ file_put_contents($out . '/hosting-admin.sql',
 file_put_contents($out . '/AKUN-AWAL.local.txt', "KODE PEMASANGAN (untuk https://DOMAIN/install.php): {$setupKey}\n\n[Jalur manual lewat phpMyAdmin saja]\nusername: admin\nkata sandi sementara: {$pw}\n(Ganti segera setelah login. Berkas ini jangan dibagikan.)\n");
 
 // Zip
-$zipPath = $out . '/tabungan-santri-htdocs.zip';
+$zipPath = $out . '/fidapay-htdocs.zip';
 $zip = new ZipArchive();
 $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($web, FilesystemIterator::SKIP_DOTS)) as $f) {

@@ -27,7 +27,7 @@ $this->partial('partials/print_toolbar', [
 
     <section class="sheet">
         <div class="lap">
-            <h1 class="lap-title">Laporan Tabungan Santri</h1>
+            <h1 class="lap-title">Laporan FidaPay</h1>
             <p class="lap-sub">Periode: <b><?= e($period) ?></b></p>
             <p class="lap-sub">Filter: <?= e($filter) ?></p>
 

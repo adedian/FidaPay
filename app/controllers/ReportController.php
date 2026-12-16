@@ -63,9 +63,9 @@ final class ReportController extends Controller
         }
 
         $table = $res['table'];
-        $body  = $format === 'pdf' ? PdfWriter::render($table, config('app.name', 'Tabungan Santri') . ' — dibuat oleh ' . config('app.author', '')) : XlsxWriter::render($table);
+        $body  = $format === 'pdf' ? PdfWriter::render($table, config('app.name', 'FidaPay') . ' — dibuat oleh ' . config('app.author', '')) : XlsxWriter::render($table);
         $mime  = $format === 'pdf' ? PdfWriter::MIME : XlsxWriter::MIME;
-        $name  = 'laporan-tabungan-' . ($dataset === 'santri' ? 'rekap-santri' : 'transaksi') . '-' . date('Ymd-His') . '.' . $format;
+        $name  = 'laporan-fidapay-' . ($dataset === 'santri' ? 'rekap-santri' : 'transaksi') . '-' . date('Ymd-His') . '.' . $format;
 
         AuditLog::record('Mengekspor laporan', 'Laporan', null,
             ReportService::DATASETS[$dataset] . ' (' . $format . ') — ' . $res['rows'] . ' baris — ' . ReportService::filterLabel(ReportService::filters($request->query())));

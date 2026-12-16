@@ -11,7 +11,7 @@ final class Session
             return;
         }
 
-        $name        = (string) Config::get('app.session.name', 'TABSESS');
+        $name        = (string) Config::get('app.session.name', 'FIDAPAYSESS');
         $idleTimeout = (int) Config::get('app.session.idle_timeout', 7200);
 
         $dir = BASE_PATH . '/storage/sessions';

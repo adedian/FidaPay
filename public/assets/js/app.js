@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Tabungan Santri — JS inti (vanilla, tanpa dependensi)
+   FidaPay — JS inti (vanilla, tanpa dependensi)
    CSP: tidak ada inline script. Konfigurasi dibaca dari <meta>, data dari data-* / JSON block.
 
    API publik (window.App):

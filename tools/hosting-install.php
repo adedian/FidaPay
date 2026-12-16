@@ -28,14 +28,14 @@ function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
 function page(string $title, string $body, int $code = 200)
 {
     http_response_code($code);
-    echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . ' — Pemasangan Tabungan Santri</title><style>
+    echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . ' — Pemasangan FidaPay</title><style>
 body{margin:0;background:#f7f8f6;color:#1f2937;font:15px/1.55 system-ui,Segoe UI,Roboto,sans-serif}main{max-width:34rem;margin:0 auto;padding:24px 16px 64px}
 h1{font-size:1.5rem;color:#14532d;margin:8px 0 4px}p.lead{color:#5b6862;margin:0 0 18px}.card{background:#fff;border:1px solid #e3e8e3;border-radius:12px;padding:20px}
 label{display:block;font-weight:600;margin:14px 0 4px}input{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid #c6d0c8;border-radius:8px;font:inherit}
 input:focus{outline:2px solid #166534;outline-offset:1px}small{color:#5b6862;display:block;margin-top:4px}button{margin-top:20px;width:100%;min-height:46px;border:0;border-radius:8px;background:#166534;color:#fff;font:600 1rem system-ui;cursor:pointer}
 .err{background:#fef3f2;border:1px solid #fac9c4;color:#b42318;border-radius:8px;padding:10px 12px;margin-bottom:12px}.ok{background:#e6f2ea;border:1px solid #bfdcc9;color:#046c4e;border-radius:8px;padding:10px 12px}
 code,pre{background:#f1f4f1;border-radius:6px;padding:2px 6px;overflow-wrap:anywhere;white-space:pre-wrap}h2{font-size:1.05rem;margin:22px 0 0;color:#14532d}
-</style></head><body><main><h1>Pemasangan Tabungan Santri</h1>' . $body . '</main></body></html>';
+</style></head><body><main><h1>Pemasangan FidaPay</h1>' . $body . '</main></body></html>';
     exit;
 }
 
@@ -147,7 +147,7 @@ page('Formulir',
     . $in('key', 'Kode pemasangan', $v['key'], 'password', 'Kode dari pembuat paket (bukan kata sandi hosting).')
     . '<h2>Database MySQL</h2><small>Lihat di panel hosting → MySQL Databases.</small>'
     . $in('host', 'Host MySQL', $v['host'], 'text', 'Contoh: sql123.infinityfree.com', 'placeholder="sqlXXX.infinityfree.com"')
-    . $in('name', 'Nama database', $v['name'], 'text', 'Contoh: if0_12345678_tabungan')
+    . $in('name', 'Nama database', $v['name'], 'text', 'Contoh: if0_12345678_fidapay')
     . $in('user', 'Pengguna database', $v['user'], 'text', 'Contoh: if0_12345678')
     . $in('pass', 'Kata sandi database', '', 'password', 'Di InfinityFree sama dengan kata sandi akun hosting.')
     . '<h2>Akun admin aplikasi</h2>'

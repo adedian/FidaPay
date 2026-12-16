@@ -9,7 +9,7 @@
     <aside class="auth-aside">
         <div class="brand">
             <?php $this->partial('partials/brand'); ?>
-            <span class="brand-name">Tabungan Santri<?php if (($school = \App\Models\Setting::get('school_name', '')) !== ''): ?><span class="brand-sub"><?= e($school) ?></span><?php endif; ?></span>
+            <span class="brand-name">FidaPay<?php if (($school = \App\Models\Setting::get('school_name', '')) !== ''): ?><span class="brand-sub"><?= e($school) ?></span><?php endif; ?></span>
         </div>
         <div class="auth-copy">
             <p class="auth-headline">Tabungan santri, tercatat rapi dan tepercaya.</p>

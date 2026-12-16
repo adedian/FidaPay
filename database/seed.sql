@@ -1,5 +1,5 @@
 -- ============================================================================
---  TABUNGAN SANTRI — DATA DUMMY UNTUK TESTING (jangan dipakai di production)
+--  FIDAPAY — DATA DUMMY UNTUK TESTING (jangan dipakai di production)
 --  Jalankan SETELAH schema.sql. Hanya untuk database kosong.
 --  Akun demo dibuat TANPA kata sandi ('!BELUM-DIATUR' = tidak bisa login). Cara mengaktifkan: lihat README.md
 --  ("Akun demo"). JANGAN impor di server sungguhan.
@@ -7,12 +7,12 @@
 -- ============================================================================
 
 SET NAMES utf8mb4;
-USE `tabungan_santri`;
+USE `fidapay`;
 
 INSERT INTO `users` (`id`,`name`,`username`,`email`,`password`,`role`,`status`) VALUES
-  (1,'Super Administrator','superadmin','superadmin@tabungan.test','!BELUM-DIATUR','super_admin','aktif'),
-  (2,'Administrator','admin','admin@tabungan.test','!BELUM-DIATUR','admin','aktif'),
-  (3,'Operator Tabungan','operator','operator@tabungan.test','!BELUM-DIATUR','operator','aktif');
+  (1,'Super Administrator','superadmin','superadmin@fidapay.test','!BELUM-DIATUR','super_admin','aktif'),
+  (2,'Administrator','admin','admin@fidapay.test','!BELUM-DIATUR','admin','aktif'),
+  (3,'Operator Tabungan','operator','operator@fidapay.test','!BELUM-DIATUR','operator','aktif');
 
 INSERT INTO `students` (`id`,`student_code`,`no_urut`,`name`,`jenjang`,`kelas`,`dawis_blok`,`status`) VALUES
   (1,'001',1,'Aisyah Zahra','TK','TK A','Blok A','aktif'),

@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Cadangan database + logo ke storage/backups/. Hanya CLI.
  *   php tools/backup.php [--keep=14] [--mysqldump=C:\xampp\mysql\bin\mysqldump.exe]
- * Hasil: storage/backups/tabungan-YYYYmmdd-HHMMSS.sql (+ logo-YYYYmmdd-HHMMSS.png bila ada).
+ * Hasil: storage/backups/fidapay-YYYYmmdd-HHMMSS.sql (+ logo-YYYYmmdd-HHMMSS.png bila ada).
  * Cadangan lama di luar --keep terbaru dihapus. Jadwalkan lewat Task Scheduler / cron.
  */
 if (PHP_SAPI !== 'cli') {
@@ -31,7 +31,7 @@ $db  = (array) Config::get('database');
 $dir = BASE_PATH . '/storage/backups';
 if (!is_dir($dir)) { mkdir($dir, 0775, true); }
 $stamp = date('Ymd-His');
-$sql   = "$dir/tabungan-$stamp.sql";
+$sql   = "$dir/fidapay-$stamp.sql";
 
 // Kata sandi lewat berkas opsi sementara agar tidak tampil di daftar proses.
 $cnf = tempnam(sys_get_temp_dir(), 'tbn');
@@ -57,7 +57,7 @@ if (is_file($logo)) {
     echo "Logo      : logo-$stamp.png\n";
 }
 
-foreach (['tabungan-*.sql', 'logo-*.png'] as $pattern) {
+foreach (['fidapay-*.sql', 'logo-*.png'] as $pattern) {
     $files = glob("$dir/$pattern") ?: [];
     rsort($files);
     foreach (array_slice($files, $keep) as $old) { @unlink($old); echo 'Dihapus   : ' . basename($old) . "\n"; }

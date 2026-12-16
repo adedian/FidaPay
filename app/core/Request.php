@@ -53,7 +53,7 @@ final class Request
         return self::$current;
     }
 
-    /** Aplikasi bisa dibuka lewat /Tabungan_santri/ (rewrite root), /Tabungan_santri/public/, atau vhost. */
+    /** Aplikasi bisa dibuka lewat /FidaPay/ (rewrite root), /FidaPay/public/, atau vhost. */
     private static function detectBase(string $uri, array $server): string
     {
         $configured = Config::get('app.base_path');

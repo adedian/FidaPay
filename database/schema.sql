@@ -1,5 +1,5 @@
 -- ============================================================================
---  TABUNGAN SANTRI — Database schema
+--  FIDAPAY — Database schema
 --  Engine   : InnoDB, utf8mb4
 --  Target   : MariaDB 10.4+ / MySQL 8+ (membutuhkan window function & CHECK)
 --  Import   : phpMyAdmin > Import, atau  mysql -u root < database/schema.sql
@@ -8,9 +8,9 @@
 
 SET NAMES utf8mb4;
 
-CREATE DATABASE IF NOT EXISTS `tabungan_santri`
+CREATE DATABASE IF NOT EXISTS `fidapay`
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `tabungan_santri`;
+USE `fidapay`;
 
 -- ----------------------------------------------------------------------------
 -- users
