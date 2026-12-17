@@ -41,19 +41,26 @@
     return { wrap: wrap, input: input, list: list };
   }
 
-  /** Daftar fixed di bawah kolom (atau di atas bila ruang bawah sempit). */
+  /**
+   * Daftar fixed di bawah kolom (atau di atas bila ruang bawah sempit).
+   * Leluhur yang ber-transform (animasi halaman/panel) menjadi acuan 'fixed' sehingga daftar bergeser dari kolomnya;
+   * karena itu asal koordinat acuan diukur dulu lalu dikurangkan.
+   */
   function place(ui) {
     var r = ui.input.getBoundingClientRect();
     var vh = window.innerHeight, vw = window.innerWidth;
     var below = vh - r.bottom - 10, above = r.top - 10;
     var up = below < 190 && above > below;
     var s = ui.list.style;
-    s.position = 'fixed';
+    s.position = 'fixed'; s.right = 'auto'; s.bottom = 'auto'; s.left = '0px'; s.top = '0px';
+    var origin = ui.list.getBoundingClientRect();   // posisi layar bila left/top = 0 → asal koordinat acuan 'fixed'
     var w = Math.min(Math.max(r.width, 180), vw - 16);
     var left = Math.min(Math.max(8, r.left), vw - 8 - w);
-    s.left = left + 'px'; s.width = w + 'px'; s.right = 'auto';
+    s.width = w + 'px';
     s.maxHeight = Math.max(120, Math.min(300, up ? above : below)) + 'px';
-    if (up) { s.top = 'auto'; s.bottom = (vh - r.top + 4) + 'px'; } else { s.bottom = 'auto'; s.top = (r.bottom + 4) + 'px'; }
+    var top = up ? r.top - 4 - ui.list.offsetHeight : r.bottom + 4;
+    s.left = (left - origin.left) + 'px';
+    s.top = (top - origin.top) + 'px';
   }
 
   /**
@@ -77,6 +84,7 @@
       ui.input.setAttribute('aria-expanded', 'true');
       hooks.onOpen();
       place(ui);
+      setTimeout(function () { if (!ui.list.hidden) { place(ui); } }, 150); // dialog yang sedang beranimasi: letakkan ulang setelah berhenti
       var sel = ui.list.querySelector('li.sel'); // sorot & tampilkan pilihan saat ini
       if (sel) { sel.scrollIntoView({ block: 'nearest' }); }
       window.addEventListener('scroll', onMove, true);
