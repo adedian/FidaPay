@@ -1,6 +1,9 @@
 <?php /** @var bool $expired */
 $this->set('title', 'Masuk');
 $error = flash('error');
+$ok    = (!$error && empty($expired)) ? flash('success') : null;
+// Animasi pembuka hanya pada kunjungan biasa; bila ada pesan (salah sandi, sesi habis, keluar) langsung tampil formulir.
+$this->set('intro', !$error && empty($expired) && !$ok);
 ?>
 <h1>Masuk</h1>
 <p class="muted">Gunakan akun yang diberikan oleh administrator.</p>
@@ -10,7 +13,7 @@ $error = flash('error');
     <div class="alert alert-danger" role="alert"><?= icon('circle-alert') ?><div><?= e($error) ?></div></div>
 <?php elseif (!empty($expired)): ?>
     <div class="alert alert-warning" role="status"><?= icon('triangle-alert') ?><div>Sesi Anda berakhir karena tidak ada aktivitas. Silakan masuk kembali.</div></div>
-<?php elseif ($ok = flash('success')): ?>
+<?php elseif ($ok): ?>
     <div class="alert alert-success" role="status"><?= icon('circle-check') ?><div><?= e($ok) ?></div></div>
 <?php endif; ?>
 
