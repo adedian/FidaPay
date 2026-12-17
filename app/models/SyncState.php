@@ -12,7 +12,7 @@ use App\Core\Database;
  */
 final class SyncState
 {
-    public const SCOPES = ['savings', 'students'];
+    public const SCOPES = ['savings', 'students', 'payments'];
 
     /** Jumlah revisi dari scope yang diminta (naik terus; cukup dibandingkan sama/beda). */
     public static function revision(array $scopes): int

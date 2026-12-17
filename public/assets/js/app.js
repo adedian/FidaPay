@@ -271,6 +271,30 @@
     $$('.nav-link', sb).forEach(function (a) { a.addEventListener('click', function () { if (mq.matches) { set(false); } }); });
   }
 
+  /* ---------- Menu induk sidebar (expand/collapse; pilihan pengguna diingat di perangkat ini) ---------- */
+  function initNavGroups() {
+    var KEY = 'fidapay.nav.closed';
+    var closed = [];
+    try { closed = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { closed = []; }
+    if (!Array.isArray(closed)) { closed = []; }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(closed)); } catch (e) { /* abaikan */ } }
+    function set(group, open) {
+      group.classList.toggle('is-open', open);
+      var btn = $('[data-nav-toggle]', group); if (btn) { btn.setAttribute('aria-expanded', String(open)); }
+    }
+    $$('[data-nav-group]').forEach(function (g) {
+      var id = g.getAttribute('data-nav-group');
+      // Grup yang berisi halaman aktif selalu terbuka saat dimuat; selain itu ikuti pilihan terakhir pengguna
+      // (belum pernah memilih = terbuka).
+      if (!g.classList.contains('has-active')) { set(g, closed.indexOf(id) === -1); }
+      var btn = $('[data-nav-toggle]', g); if (!btn) { return; }
+      btn.addEventListener('click', function () {
+        var open = !g.classList.contains('is-open'); set(g, open);
+        closed = closed.filter(function (x) { return x !== id; }); if (!open) { closed.push(id); } save();
+      });
+    });
+  }
+
   /* ---------- Dropdown ---------- */
   function initDropdowns() {
     var open = null;
@@ -336,7 +360,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    initSidebar(); initDropdowns(); initForms(); initFlash(); initBack();
+    initSidebar(); initNavGroups(); initDropdowns(); initForms(); initFlash(); initBack();
     $$('input[data-money]').forEach(bindMoney);
     $$('select[data-bind-label]').forEach(bindLabel);
   });

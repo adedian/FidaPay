@@ -76,6 +76,18 @@
 .lap-table .empty-row { text-align: center; color: #555; }
 .lap-meta { margin: 14px 0 0; font-size: 9pt; color: #444; }
 
+/* Bukti pembayaran */
+.bukti-school { margin: 0 0 2px; text-align: center; font-weight: 700; font-size: 12pt; }
+.bukti-ident { margin: 14px 0 0; font-size: 10.5pt; }
+.bukti-ident > div { display: grid; grid-template-columns: 38mm 5mm 1fr; line-height: 1.6; }
+.bukti-ident dt, .bukti-ident dd { margin: 0; }
+.bukti-ident .v { font-weight: 700; overflow-wrap: anywhere; }
+.bukti-state { margin: 14px 0 0; padding: 6px 10px; border: 1.5px solid #000; text-align: center; font-weight: 700; font-size: 11pt; letter-spacing: .04em; }
+.bukti-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 30mm; margin-top: 14mm; text-align: center; font-size: 10.5pt; break-inside: avoid; }
+.bukti-sign p { margin: 0 0 18mm; }
+.bukti-sign .line { display: block; border-bottom: 1px solid #000; }
+.bukti-sign small { display: block; margin-top: 2px; font-size: 9pt; }
+
 /* ---------- Layar kecil: lembar bisa digulir menyamping ---------- */
 @media (max-width: 860px) {
   .print-toolbar { position: static; }

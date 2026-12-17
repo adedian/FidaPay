@@ -6,6 +6,7 @@ use App\Controllers\AuditController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\HomeController;
+use App\Controllers\PaymentController;
 use App\Controllers\PrintController;
 use App\Controllers\PromotionController;
 use App\Controllers\ReportController;
@@ -52,10 +53,11 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->put('/api/users/{id:int}/password', [UserController::class, 'password'], ['can:users.manage']);
 
     // Cetak
+    $router->get('/print/pembayaran/{id:int}', [PrintController::class, 'payment'], ['can:payments.view']);
     $router->get('/print/rekap/{id:int}', [PrintController::class, 'rekap'], ['can:savings.view']);
     $router->get('/print/rekap', [PrintController::class, 'batch'], ['can:students.view', 'can:savings.view']);
     $router->get('/print/laporan', [PrintController::class, 'laporan'], ['can:reports.view']);
-    $router->post('/api/print/log', [PrintController::class, 'log'], ['can:savings.view']);
+    $router->post('/api/print/log', [PrintController::class, 'log']); // izin diperiksa per jenis referensi di controller
 
     // Laporan
     $router->get('/laporan', [ReportController::class, 'index'], ['can:reports.view']);
@@ -75,6 +77,20 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/api/savings/bulk-delete', [SavingsController::class, 'bulkDestroy'], ['can:savings.delete']);
     $router->get('/api/savings/balance', [SavingsController::class, 'balance'], ['can:savings.view']);
     $router->get('/api/savings/recent', [SavingsController::class, 'recent'], ['can:savings.view']);
+
+    // Pembayaran (SPP, Antar Jemput, Lain-lain)
+    $router->get('/pembayaran', [PaymentController::class, 'index'], ['can:payments.view']);
+    $router->get('/pembayaran/tambah', [PaymentController::class, 'create'], ['can:payments.create']);
+    $router->get('/pembayaran/{id:int}', [PaymentController::class, 'show'], ['can:payments.view']);
+    $router->get('/pembayaran/{id:int}/ubah', [PaymentController::class, 'edit'], ['can:payments.edit']);
+    $router->get('/api/payments/list', [PaymentController::class, 'list'], ['can:payments.view']);
+    $router->get('/api/payments/student/{id:int}', [PaymentController::class, 'studentSnapshot'], ['can:payments.view']);
+    $router->get('/api/payments/{id:int}', [PaymentController::class, 'get'], ['can:payments.view']);
+    $router->post('/api/payments', [PaymentController::class, 'store'], ['can:payments.create']);
+    $router->put('/api/payments/{id:int}', [PaymentController::class, 'update'], ['can:payments.edit']);
+    $router->delete('/api/payments/{id:int}', [PaymentController::class, 'destroy'], ['can:payments.delete']);
+    $router->post('/api/payments/items/{id:int}/installments', [PaymentController::class, 'addInstallment'], ['can:payments.create']);
+    $router->delete('/api/payments/installments/{id:int}', [PaymentController::class, 'deleteInstallment'], ['can:payments.delete']);
 
     // Kenaikan kelas (Admin ke atas)
     $router->get('/santri/kenaikan', [PromotionController::class, 'index'], ['can:promotions.manage']);

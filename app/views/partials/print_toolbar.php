@@ -1,7 +1,7 @@
 <?php
 /**
  * Bilah alat pratinjau (hanya layar). Variabel: $back [url,label], $action (URL form GET), $hidden (field tetap),
- * $p (from,to,rows,meta), $showRows (bool), $summary (teks ringkas), $extra (HTML opsional, sudah di-escape).
+ * $p (from,to,rows,meta), $showDates (bool, default true), $showRows (bool), $summary (teks ringkas), $extra (HTML opsional, sudah di-escape).
  */
 $hidden = $hidden ?? [];
 ?>
@@ -15,8 +15,10 @@ $hidden = $hidden ?? [];
     </div>
     <form class="print-options" method="get" action="<?= e($action) ?>" id="print-options">
         <?php foreach ($hidden as $k => $v): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($v) ?>"><?php endforeach; ?>
+        <?php if (($showDates ?? true) === true): ?>
         <label>Dari <input class="input" type="date" name="from" value="<?= e($p['from']) ?>"></label>
         <label>Sampai <input class="input" type="date" name="to" value="<?= e($p['to']) ?>"></label>
+        <?php endif; ?>
         <?php if (!empty($showRows)): ?>
         <label>Baris per halaman
             <select class="select" name="rows">

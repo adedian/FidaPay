@@ -64,33 +64,53 @@ function initials(string $name): string
 
 /**
  * Menu sidebar yang boleh dilihat pengguna saat ini.
+ * Item biasa: {label, icon, path, perm, ready, active}. Menu induk: {label, icon, id, children[], active, open}.
  * @return array<int, array{label:?string, items:array}>
  */
 function nav_groups(): array
 {
     $current = App\Core\Request::current()?->path() ?? '/';
     $showPlanned = (bool) Config::get('app.show_planned_menu', false);
-    $groups = [];
+    $nav = (array) Config::get('navigation', []);
 
     // Hanya item dengan kecocokan TERPANJANG yang aktif (/tabungan/tambah tidak ikut menyorot /tabungan).
     $best = '';
-    foreach ((array) Config::get('navigation', []) as $group) {
+    foreach ($nav as $group) {
         foreach ($group['items'] as $item) {
-            $p = $item['path'];
-            if ($item['ready'] && ($current === $p || str_starts_with($current, $p . '/')) && strlen($p) > strlen($best)) {
-                $best = $p;
+            foreach (isset($item['children']) ? $item['children'] : [$item] as $leaf) {
+                $p = $leaf['path'];
+                if ($leaf['ready'] && ($current === $p || str_starts_with($current, $p . '/')) && strlen($p) > strlen($best)) {
+                    $best = $p;
+                }
             }
         }
     }
 
-    foreach ((array) Config::get('navigation', []) as $group) {
+    $visible = static fn (array $leaf): bool => Auth::can($leaf['perm']) && ($leaf['ready'] || $showPlanned);
+
+    $groups = [];
+    foreach ($nav as $group) {
         $items = [];
         foreach ($group['items'] as $item) {
-            if (!Auth::can($item['perm']) || (!$item['ready'] && !$showPlanned)) {
+            if (isset($item['children'])) {
+                $kids = [];
+                foreach ($item['children'] as $child) {
+                    if ($visible($child)) {
+                        $child['active'] = $child['ready'] && $child['path'] === $best;
+                        $kids[] = $child;
+                    }
+                }
+                if ($kids) {
+                    $item['children'] = $kids;
+                    $item['active']   = in_array(true, array_column($kids, 'active'), true);
+                    $items[] = $item;
+                }
                 continue;
             }
-            $item['active'] = $item['ready'] && $item['path'] === $best;
-            $items[] = $item;
+            if ($visible($item)) {
+                $item['active'] = $item['ready'] && $item['path'] === $best;
+                $items[] = $item;
+            }
         }
         if ($items) {
             $groups[] = ['label' => $group['label'], 'items' => $items];
@@ -112,6 +132,7 @@ function back_target(): ?array
         '#^/tabungan/alumni/\d+$#'    => ['/tabungan/alumni', 'Tabungan Alumni'],
         '#^/tabungan/santri/\d+$#'    => ['/tabungan', 'Riwayat Tabungan'],
         '#^/laporan/alumni$#'         => ['/laporan', 'Laporan Tabungan'],
+        '#^/pembayaran/.+#'           => ['/pembayaran', 'Pembayaran'],
         '#^/santri/kenaikan$#'        => ['/santri', 'Data Santri'],
     ];
     foreach ($rules as $re => $target) {
@@ -127,8 +148,10 @@ function nav_ready(string $path): bool
 {
     foreach ((array) Config::get('navigation', []) as $group) {
         foreach ($group['items'] as $item) {
-            if ($item['path'] === $path) {
-                return (bool) $item['ready'];
+            foreach (isset($item['children']) ? $item['children'] : [$item] as $leaf) {
+                if ($leaf['path'] === $path) {
+                    return (bool) $leaf['ready'];
+                }
             }
         }
     }

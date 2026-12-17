@@ -8,6 +8,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\AuditLog;
+use App\Models\Payment;
 use App\Models\Report;
 use App\Models\Student;
 use App\Services\PrintService;
@@ -34,6 +35,24 @@ final class PrintController extends Controller
             'action' => url('/print/rekap/' . $id),
             'logRef' => 'santri:' . $id,
             'student' => $student,
+        ], 'layouts/print');
+    }
+
+    /** GET /print/pembayaran/{id} — Bukti Pembayaran (satu transaksi: komponen + riwayat pembayaran) */
+    public function payment(Request $request, int $id): Response
+    {
+        $payment = Payment::find($id);
+        if ($payment === null) {
+            throw new HttpException(404);
+        }
+        $user = Auth::user();
+        return $this->view('print/pembayaran', [
+            'payment' => $payment,
+            'meta'    => !empty($request->query('meta')),
+            'by'      => (string) $user['name'],
+            'back'    => ['/pembayaran/' . $id, 'Detail Pembayaran'],
+            'action'  => url('/print/pembayaran/' . $id),
+            'logRef'  => 'pembayaran:' . $id,
         ], 'layouts/print');
     }
 
@@ -105,6 +124,18 @@ final class PrintController extends Controller
         $ref  = (string) $request->post('ref', '');
         $user = Auth::user();
         $desc = null;
+
+        if (preg_match('/^pembayaran:(\d+)$/', $ref, $m)) {
+            $pay = can('payments.view') ? Payment::find((int) $m[1]) : null;
+            if ($pay !== null) {
+                AuditLog::record('Mencetak', 'Cetak', $pay['code'], 'Bukti Pembayaran — ' . $pay['student']['name'] . ' oleh ' . $user['name']);
+                return $this->success(null, 'Tercatat');
+            }
+            return $this->error('Referensi cetak tidak dikenal.', 422);
+        }
+        if (!can('savings.view')) {
+            return $this->error('Anda tidak memiliki akses.', 403);
+        }
 
         if (preg_match('/^santri:(\d+)$/', $ref, $m) && ($s = Student::find((int) $m[1])) !== null) {
             $desc = 'Rekap Tabungan — ' . $s['name'] . ' (' . $s['jenjang'] . ' ' . $s['kelas'] . ')';
