@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\Auth;
 use App\Models\AuditLog;
+use App\Models\ClassRoom;
 use App\Models\Level;
 use App\Models\PaymentCategory;
 use App\Models\Student;
@@ -86,6 +87,10 @@ final class StudentService
         $defaults = Level::defaultClasses();
         foreach (Level::codes() as $j) {
             $all = array_values(array_unique(array_merge($used[$j] ?? [], $defaults[$j] ?? [])));
+            foreach (ClassRoom::all() as $c) { // kelas tambahan yang didaftarkan di Master Kelas
+                if ($c['jenjang'] === $j) { $all[] = $c['kelas']; }
+            }
+            $all = array_values(array_filter(array_unique($all), static fn (string $k): bool => ClassRoom::isActive($j, $k))); // kelas nonaktif tidak ditawarkan
             usort($all, static fn (string $a, string $b): int => ((int) $a <=> (int) $b) ?: strnatcasecmp($a, $b));
             $out[$j] = ['used' => $used[$j] ?? [], 'all' => $all];
         }
@@ -262,6 +267,12 @@ final class StudentService
             && ClassLadder::parse($jenjang, $kelas) === null) {
             $sample = array_slice(Level::defaultFor(Level::find($jenjang)), 0, 6);
             $e['kelas'] = 'Kelas ' . $kelas . ' tidak dikenal di jenjang ' . $jenjang . ' (mis. ' . implode(', ', $sample) . '). Kelas diatur di Master Data → Jenjang.';
+        }
+
+        if (!isset($e['kelas']) && !isset($e['jenjang']) && $kelas !== ''
+            && ($existing === null || $existing['jenjang'] !== $jenjang || mb_strtoupper((string) $existing['kelas']) !== $kelas)
+            && !ClassRoom::isActive($jenjang, $kelas)) {
+            $e['kelas'] = 'Kelas ' . $kelas . ' sedang nonaktif. Aktifkan di Master Data → Kelas, atau pilih kelas lain.';
         }
 
         $code = null;

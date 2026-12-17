@@ -7,6 +7,7 @@ use App\Core\Auth;
 use App\Core\Database;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\ClassRoom;
 use App\Models\Level;
 use App\Models\PaymentCategory;
 use App\Models\PaymentPreset;
@@ -41,7 +42,8 @@ final class MasterDataService
             'levels'     => self::levelRows(),
             'level_kinds' => Level::KINDS,
             'years'      => self::yearRows(),
-            'ready'      => ['levels' => self::tableReady('levels'), 'years' => AcademicYear::available()],
+            'classrooms' => self::classRows(),
+            'ready'      => ['levels' => self::tableReady('levels'), 'years' => AcademicYear::available(), 'classrooms' => ClassRoom::available()],
         ];
     }
 
@@ -63,6 +65,7 @@ final class MasterDataService
             'rev'     => SyncState::revision(['master', 'students']),
             'levels'  => self::levelRows(),
             'years'   => self::yearRows(),
+            'classrooms' => self::classRows(),
             'classes' => StudentService::classOptions(),
         ];
     }
@@ -529,6 +532,152 @@ final class MasterDataService
             Level::delete($id);
             SyncState::bump('master');
             AuditLog::record('Menghapus jenjang', self::MODULE, $l['code'], $l['name']);
+        });
+        return ['ok' => true];
+    }
+
+    /* ---------- Kelas ---------- */
+
+    public const MAX_CAPACITY = 999;
+
+    /**
+     * Seluruh kelas per jenjang: yang dibentuk aturan jenjang + yang dipakai santri + yang terdaftar di tabel kelas,
+     * beserta wali kelas, kapasitas, dan jumlah santri. Dipakai tabel tab "Kelas".
+     */
+    public static function classRows(): array
+    {
+        $heads = ClassRoom::headcounts();
+        $used  = Student::classes();
+        $rows  = [];
+        foreach (Level::all() as $code => $l) {
+            $names = array_merge(Level::defaultFor($l), $used[$code] ?? []);
+            foreach (ClassRoom::all() as $c) {
+                if ($c['jenjang'] === $code) {
+                    $names[] = $c['kelas'];
+                }
+            }
+            $names = array_values(array_unique($names));
+            $rank  = array_flip($l['kind'] === 'label' ? $l['labels'] : []);
+            usort($names, static function (string $a, string $b) use ($rank): int {
+                return (($rank[$a] ?? PHP_INT_MAX) <=> ($rank[$b] ?? PHP_INT_MAX)) ?: ((int) $a <=> (int) $b) ?: strnatcasecmp($a, $b);
+            });
+            foreach ($names as $k) {
+                $meta = ClassRoom::find($code, $k);
+                $h    = $heads[ClassRoom::key($code, $k)] ?? ['active' => 0, 'total' => 0];
+                $rows[] = [
+                    'id'            => $meta['id'] ?? null,
+                    'jenjang'       => $code,
+                    'jenjang_name'  => $l['name'],
+                    'kelas'         => $k,
+                    'homeroom'      => $meta['homeroom'] ?? null,
+                    'capacity'      => $meta['capacity'] ?? null,
+                    'note'          => $meta['note'] ?? null,
+                    'is_active'     => $meta['is_active'] ?? true,
+                    'in_rule'       => ClassLadder::parse($code, $k) !== null,
+                    'students'      => $h['total'],
+                    'active_students' => $h['active'],
+                    'can_delete'    => $meta !== null && $h['total'] === 0,
+                ];
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Simpan data satu kelas (tambah atau ubah — kunci jenjang + kelas). Kelas harus dikenali aturan Master Jenjang.
+     * @return array{ok:bool, errors?:array<string,string>, message?:string, created?:bool}
+     */
+    public static function saveClass(array $in, array $actor): array
+    {
+        $e = [];
+        $jenjang = strtoupper(trim((string) ($in['jenjang'] ?? '')));
+        if (!Level::exists($jenjang)) {
+            $e['jenjang'] = 'Jenjang wajib dipilih.';
+        }
+        $kelas = mb_strtoupper(self::squish((string) ($in['kelas'] ?? '')));
+        $old   = null;
+        if ($kelas === '') {
+            $e['kelas'] = 'Nama kelas wajib diisi.';
+        } elseif (mb_strlen($kelas) > 20 || !preg_match('/^[A-Z0-9][A-Z0-9 .\-\/]*$/', $kelas)) {
+            $e['kelas'] = 'Kelas hanya boleh huruf, angka, spasi, titik, atau tanda hubung (maks. 20 karakter).';
+        } elseif (!isset($e['jenjang'])) {
+            $old = ClassRoom::find($jenjang, $kelas);
+            if ($old === null && ClassLadder::parse($jenjang, $kelas) === null) {
+                $sample = array_slice(Level::defaultFor(Level::find($jenjang)), 0, 6);
+                $e['kelas'] = 'Kelas ' . $kelas . ' tidak dikenal di jenjang ' . $jenjang . ' (mis. ' . implode(', ', $sample) . '). Aturan kelas diatur di tab Jenjang.';
+            }
+        }
+
+        $homeroom = self::squish((string) ($in['homeroom'] ?? ''));
+        if (mb_strlen($homeroom) > 100) {
+            $e['homeroom'] = 'Nama wali kelas maksimal 100 karakter.';
+        }
+        $capRaw = trim((string) ($in['capacity'] ?? ''));
+        $cap    = null;
+        if ($capRaw !== '') {
+            if (!ctype_digit($capRaw) || (int) $capRaw < 1 || (int) $capRaw > self::MAX_CAPACITY) {
+                $e['capacity'] = 'Kapasitas harus angka 1–' . self::MAX_CAPACITY . ' (kosong = tanpa batas).';
+            } else {
+                $cap = (int) $capRaw;
+            }
+        }
+        $note = self::squish((string) ($in['note'] ?? ''));
+        if (mb_strlen($note) > 150) {
+            $e['note'] = 'Catatan maksimal 150 karakter.';
+        }
+        $active = !array_key_exists('is_active', $in) ? ($old['is_active'] ?? true) : filter_var($in['is_active'], FILTER_VALIDATE_BOOLEAN);
+
+        if ($e) {
+            return ['ok' => false, 'errors' => $e, 'message' => 'Periksa kembali isian Anda.'];
+        }
+        $d = ['jenjang' => $jenjang, 'kelas' => $kelas, 'homeroom' => $homeroom === '' ? null : $homeroom, 'capacity' => $cap,
+              'note' => $note === '' ? null : $note, 'is_active' => (bool) $active];
+
+        $notes = [];
+        if ($old === null) {
+            $notes[] = 'dibuat' . ($d['homeroom'] ? ', wali kelas ' . $d['homeroom'] : '') . ($cap ? ', kapasitas ' . $cap : '') . ($active ? '' : ', nonaktif');
+        } else {
+            if (($old['homeroom'] ?? '') !== ($d['homeroom'] ?? '')) { $notes[] = 'Wali kelas: ' . ($old['homeroom'] ?? '-') . ' → ' . ($d['homeroom'] ?? '-'); }
+            if ($old['capacity'] !== $cap) { $notes[] = 'Kapasitas: ' . ($old['capacity'] ?? 'tanpa batas') . ' → ' . ($cap ?? 'tanpa batas'); }
+            if (($old['note'] ?? '') !== ($d['note'] ?? '')) { $notes[] = 'Catatan diubah'; }
+            if ($old['is_active'] !== $d['is_active']) { $notes[] = $d['is_active'] ? 'diaktifkan' : 'dinonaktifkan'; }
+        }
+        try {
+            Database::transaction(static function () use ($old, $d, $notes): void {
+                if ($old === null) {
+                    ClassRoom::insert($d);
+                } else {
+                    ClassRoom::update($old['id'], $d);
+                }
+                SyncState::bump('master', 'students');
+                if ($notes) {
+                    AuditLog::record($old === null ? 'Menambahkan kelas' : 'Mengubah kelas', self::MODULE, $d['jenjang'] . ' ' . $d['kelas'], implode('; ', $notes));
+                }
+            });
+        } catch (PDOException $ex) {
+            if (self::isDuplicate($ex)) {
+                return ['ok' => false, 'errors' => ['kelas' => 'Kelas ini sudah terdaftar.'], 'message' => 'Periksa kembali isian Anda.'];
+            }
+            throw $ex;
+        }
+        return ['ok' => true, 'created' => $old === null];
+    }
+
+    /** Hapus data kelas (wali, kapasitas, catatan). Kelas yang dibentuk aturan jenjang tetap tampil dengan pengaturan bawaan. */
+    public static function deleteClass(int $id, array $actor): array
+    {
+        $c = ClassRoom::findById($id);
+        if ($c === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        $n = (int) Database::fetchValue("SELECT COUNT(*) FROM students WHERE deleted_at IS NULL AND status <> 'alumni' AND jenjang = ? AND kelas = ?", [$c['jenjang'], $c['kelas']]);
+        if ($n > 0) {
+            return ['ok' => false, 'message' => 'Kelas ini masih dipakai ' . $n . ' santri, jadi tidak dapat dihapus. Pindahkan santrinya dulu, atau nonaktifkan kelasnya.'];
+        }
+        Database::transaction(static function () use ($id, $c): void {
+            ClassRoom::delete($id);
+            SyncState::bump('master', 'students');
+            AuditLog::record('Menghapus kelas', self::MODULE, $c['jenjang'] . ' ' . $c['kelas'], 'Data kelas dihapus');
         });
         return ['ok' => true];
     }

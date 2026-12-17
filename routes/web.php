@@ -60,6 +60,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/api/master/levels', [MasterDataController::class, 'storeLevel'], ['can:master.manage']);
     $router->put('/api/master/levels/{id:int}', [MasterDataController::class, 'updateLevel'], ['can:master.manage']);
     $router->delete('/api/master/levels/{id:int}', [MasterDataController::class, 'destroyLevel'], ['can:master.manage']);
+    $router->post('/api/master/classes', [MasterDataController::class, 'saveClass'], ['can:master.manage']);
+    $router->delete('/api/master/classes/{id:int}', [MasterDataController::class, 'destroyClass'], ['can:master.manage']);
     $router->post('/api/master/years', [MasterDataController::class, 'storeYear'], ['can:master.manage']);
     $router->put('/api/master/years/{id:int}', [MasterDataController::class, 'updateYear'], ['can:master.manage']);
     $router->put('/api/master/years/{id:int}/activate', [MasterDataController::class, 'activateYear'], ['can:master.manage']);

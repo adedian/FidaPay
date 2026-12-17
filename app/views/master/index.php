@@ -5,7 +5,7 @@
  */
 $this->set('title', 'Master Data');
 $this->set('heading', 'Master Data');
-$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, dan tahun ajaran. Hanya Super Admin yang dapat membuka halaman ini.');
+$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, kelas, dan tahun ajaran. Hanya Super Admin yang dapat membuka halaman ini.');
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
@@ -16,6 +16,7 @@ $tabs = [
     'kategori' => ['Kategori Pembayaran', 'tag'],
     'jenis'    => ['Jenis & Nama Item',   'list'],
     'jenjang'  => ['Jenjang',             'graduation-cap'],
+    'kelas'    => ['Kelas',               'users'],
     'tahun'    => ['Tahun Ajaran',        'calendar'],
     'lain'     => ['Data Lainnya',        'layers'],
 ];
@@ -208,6 +209,35 @@ $links = [
                     <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
                 </tr></thead>
                 <tbody id="lv-tbody"></tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<!-- ============ Kelas ============ -->
+<section class="tab-panel" id="panel-kelas" role="tabpanel" aria-labelledby="tab-kelas" hidden>
+    <div class="alert alert-warning" id="cl-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel kelas belum tersedia di database ini. Jalankan migrasi <b>007_master_kelas</b> terlebih dahulu.</div></div>
+    <div class="cluster-between master-bar">
+        <p class="muted master-bar-text">Daftar kelas terbentuk dari aturan tiap <b>jenjang</b> (tingkat dan rombel). Di sini Anda mengatur wali kelas, kapasitas, dan status kelas. Kelas <b>nonaktif</b> tidak muncul sebagai pilihan untuk santri baru atau pindah kelas; santri yang sudah ada tetap tercatat.</p>
+        <button type="button" class="btn btn-primary" id="cl-add"><?= icon('plus') ?>Tambah Kelas</button>
+    </div>
+    <div class="cluster master-bar" style="gap:var(--space-3);align-items:flex-end">
+        <div class="field" style="min-width:12rem;margin:0">
+            <label class="label" for="cl-filter">Jenjang</label>
+            <select class="select" id="cl-filter"><?= jenjang_options('Semua jenjang') ?></select>
+        </div>
+    </div>
+    <section class="card card-flush" aria-label="Daftar kelas">
+        <div class="table-wrap">
+            <table class="table table-stack">
+                <thead><tr>
+                    <th data-stack="title">Kelas</th>
+                    <th>Wali Kelas</th>
+                    <th class="num">Santri Aktif</th>
+                    <th>Status</th>
+                    <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
+                </tr></thead>
+                <tbody id="cl-tbody"></tbody>
             </table>
         </div>
     </section>
@@ -430,6 +460,57 @@ $links = [
         <div class="modal-foot">
             <button type="button" class="btn btn-secondary" id="lvd-cancel">Batal</button>
             <button type="submit" class="btn btn-primary" id="lvd-save">Simpan</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ============ Dialog: kelas ============ -->
+<dialog class="modal" id="cl-dialog" aria-labelledby="cld-title">
+    <form id="cl-form" novalidate autocomplete="off">
+        <div class="modal-head">
+            <span class="modal-icon" aria-hidden="true"><?= icon('users') ?></span>
+            <h2 id="cld-title">Tambah Kelas</h2>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-danger" id="cld-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+            <div class="form-grid">
+                <div class="field" data-field="jenjang">
+                    <label class="label" for="cld-jenjang">Jenjang <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" id="cld-jenjang" name="jenjang"><?= jenjang_options('Pilih jenjang') ?></select>
+                    <span class="field-error" id="cld-err-jenjang"></span>
+                </div>
+                <div class="field" data-field="kelas">
+                    <label class="label" for="cld-kelas">Kelas <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="cld-kelas" name="kelas" maxlength="20" placeholder="Mis. 4A" style="text-transform:uppercase">
+                    <span class="hint" id="cld-kelas-h">Harus sesuai aturan kelas jenjang tersebut.</span>
+                    <span class="field-error" id="cld-err-kelas"></span>
+                </div>
+                <div class="field span-2" data-field="homeroom">
+                    <label class="label" for="cld-homeroom">Wali Kelas</label>
+                    <input class="input" id="cld-homeroom" name="homeroom" maxlength="100" placeholder="Nama wali kelas">
+                    <span class="field-error" id="cld-err-homeroom"></span>
+                </div>
+                <div class="field" data-field="capacity">
+                    <label class="label" for="cld-capacity">Kapasitas</label>
+                    <input class="input" id="cld-capacity" name="capacity" inputmode="numeric" maxlength="3" placeholder="Tanpa batas">
+                    <span class="hint">Jumlah santri maksimal; hanya penanda, tidak memblokir.</span>
+                    <span class="field-error" id="cld-err-capacity"></span>
+                </div>
+                <div class="field" data-field="is_active">
+                    <label class="label" for="cld-status">Status</label>
+                    <select class="select" id="cld-status" name="is_active"><option value="1">Aktif — dapat dipilih</option><option value="0">Nonaktif — disembunyikan dari pilihan baru</option></select>
+                    <span class="field-error" id="cld-err-is_active"></span>
+                </div>
+                <div class="field span-2" data-field="note">
+                    <label class="label" for="cld-note">Catatan</label>
+                    <input class="input" id="cld-note" name="note" maxlength="150" placeholder="Opsional">
+                    <span class="field-error" id="cld-err-note"></span>
+                </div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" id="cld-cancel">Batal</button>
+            <button type="submit" class="btn btn-primary" id="cld-save">Simpan</button>
         </div>
     </form>
 </dialog>

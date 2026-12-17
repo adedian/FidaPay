@@ -114,6 +114,23 @@ final class MasterDataController extends Controller
         return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Jenjang berhasil dihapus.') : $this->fail($r, 'Jenjang tidak ditemukan.');
     }
 
+    /* ---------- Kelas ---------- */
+
+    public function saveClass(Request $request): Response
+    {
+        $r = MasterDataService::saveClass($request->post(), $this->actor());
+        if (!$r['ok']) {
+            return $this->fail($r);
+        }
+        return $this->success(MasterDataService::academicSnapshot(), $r['created'] ? 'Kelas berhasil ditambahkan.' : 'Kelas berhasil diperbarui.', $r['created'] ? 201 : 200);
+    }
+
+    public function destroyClass(Request $request, int $id): Response
+    {
+        $r = MasterDataService::deleteClass($id, $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Data kelas berhasil dihapus.') : $this->fail($r, 'Kelas tidak ditemukan.');
+    }
+
     /* ---------- Tahun ajaran ---------- */
 
     public function storeYear(Request $request): Response

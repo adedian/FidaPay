@@ -393,14 +393,28 @@ CREATE TABLE IF NOT EXISTS `academic_years` (
   UNIQUE KEY `uq_academic_label` (`label`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `classrooms` (
+  `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `jenjang`    VARCHAR(10)  NOT NULL COMMENT 'kode jenjang (levels.code)',
+  `kelas`      VARCHAR(20)  NOT NULL COMMENT 'nama kelas, huruf besar (mis. 4A, TK A)',
+  `homeroom`   VARCHAR(100) NULL COMMENT 'wali kelas',
+  `capacity`   SMALLINT UNSIGNED NULL COMMENT 'kapasitas santri; NULL = tanpa batas',
+  `note`       VARCHAR(150) NULL,
+  `is_active`  TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '0 = tidak dapat dipilih untuk santri baru/pindah kelas',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_classrooms_class` (`jenjang`,`kelas`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 006
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 007
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 

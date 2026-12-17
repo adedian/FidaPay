@@ -1,4 +1,4 @@
-/* Master Data: tab Jenjang & Tahun Ajaran (Super Admin). Memakai pembantu dari master.js (App.MasterUi). */
+/* Master Data: tab Jenjang, Kelas & Tahun Ajaran (Super Admin). Memakai pembantu dari master.js (App.MasterUi). */
 (function () {
   'use strict';
 
@@ -7,7 +7,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var el = U.el, opt = U.opt;
 
-  var levels = U.raw.levels || [], years = U.raw.years || [], ready = U.raw.ready || {};
+  var levels = U.raw.levels || [], years = U.raw.years || [], rooms = U.raw.classrooms || [], ready = U.raw.ready || {};
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
   function fmtDate(iso) {
@@ -19,8 +19,9 @@
   function take(snap) {
     if (snap.levels) { levels = snap.levels; }
     if (snap.years) { years = snap.years; }
+    if (snap.classrooms) { rooms = snap.classrooms; }
     U.apply(snap);
-    renderLevels(); renderYears();
+    renderLevels(); renderRooms(); renderYears();
   }
 
   /* ======================================================================
@@ -166,6 +167,102 @@
   }
 
   /* ======================================================================
+     KELAS
+     ====================================================================== */
+  var ctbody = $('#cl-tbody');
+  function renderRooms() {
+    ctbody.textContent = '';
+    var f = $('#cl-filter').value, shown = 0;
+    rooms.forEach(function (c) {
+      if (f && c.jenjang !== f) { return; }
+      shown++;
+      var tr = el('tr', c.is_active ? '' : 'is-muted', null, ctbody);
+      var nm = el('td', null, null, tr);
+      var head = el('div', 'cell-main', null, nm);
+      el('span', 'badge badge-outline', c.jenjang, head); head.appendChild(document.createTextNode(' ' + c.kelas));
+      if (c.note) { el('div', 'cell-sub', c.note, nm); }
+      else if (!c.in_rule) { el('div', 'cell-sub', 'Di luar aturan jenjang (kelas lama)', nm); }
+
+      var wl = el('td', null, null, tr);
+      if (c.homeroom) { el('div', 'cell-main', c.homeroom, wl); } else { el('span', 'muted', 'Belum diisi', wl); }
+
+      var sn = el('td', 'num', null, tr);
+      var over = c.capacity !== null && c.active_students > c.capacity;
+      el('div', 'cell-main tabular', String(c.active_students) + (c.capacity !== null ? ' / ' + c.capacity : ''), sn);
+      el('div', 'cell-sub', over ? 'Melebihi kapasitas' : (c.students !== c.active_students ? c.students + ' total' : 'aktif'), sn);
+
+      var st = el('td', null, null, tr);
+      el('span', 'badge ' + (c.is_active ? 'badge-success' : 'badge-muted'), c.is_active ? 'Aktif' : 'Nonaktif', st);
+      if (over) { el('span', 'badge badge-gold', 'Penuh', st).style.marginLeft = '.375rem'; }
+
+      var ac = el('td', 'col-actions', null, tr);
+      U.actionBtn(ac, 'pencil', 'Atur kelas ' + c.jenjang + ' ' + c.kelas, 'Atur', function () { openRoom(c); });
+      if (c.can_delete) { U.actionBtn(ac, 'trash', (c.in_rule ? 'Hapus pengaturan kelas ' : 'Hapus kelas ') + c.jenjang + ' ' + c.kelas, 'Hapus', function () { deleteRoom(c); }, 'btn-danger-ghost'); }
+    });
+    if (!shown) {
+      var r = el('tr', null, null, ctbody), td = el('td', 'muted', 'Belum ada kelas untuk jenjang ini. Atur tingkat dan rombel di tab Jenjang.', r); td.colSpan = 5;
+    }
+  }
+
+  var cdlg = $('#cl-dialog'), cform = $('#cl-form'), cErr = $('#cld-error'), editingCl = null;
+  function openRoom(c) {
+    editingCl = c || null; U.clearErrors(cform, cErr); cform.reset();
+    $('#cld-title').textContent = c ? 'Atur Kelas ' + c.jenjang + ' ' + c.kelas : 'Tambah Kelas';
+    $('.modal-icon', cdlg).replaceChildren(App.icon(c ? 'pencil' : 'plus'));
+    var js = $('#cld-jenjang'), ki = $('#cld-kelas');
+    js.disabled = !!c; ki.disabled = !!c;
+    js.value = c ? c.jenjang : ($('#cl-filter').value || '');
+    ki.value = c ? c.kelas : '';
+    $('#cld-kelas-h').textContent = c ? 'Nama kelas tidak dapat diubah.' : 'Harus sesuai aturan kelas jenjang tersebut (tingkat dan rombel diatur di tab Jenjang).';
+    $('#cld-homeroom').value = c && c.homeroom ? c.homeroom : '';
+    $('#cld-capacity').value = c && c.capacity !== null ? c.capacity : '';
+    $('#cld-note').value = c && c.note ? c.note : '';
+    $('#cld-status').value = !c || c.is_active ? '1' : '0';
+    cdlg.showModal(); (c ? $('#cld-homeroom') : (js.value ? ki : $('#cld-jenjang'))).focus();
+  }
+  $('#cld-kelas').addEventListener('input', function (e) { e.target.value = e.target.value.toUpperCase(); });
+  $('#cld-capacity').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D+/g, ''); });
+  $('#cl-add').addEventListener('click', function () { openRoom(null); });
+  $('#cl-filter').addEventListener('change', renderRooms);
+  $('#cld-cancel').addEventListener('click', function () { cdlg.close(); });
+  cform.addEventListener('submit', function (e) {
+    e.preventDefault(); U.clearErrors(cform, cErr);
+    var btn = $('#cld-save');
+    var body = {
+      jenjang: editingCl ? editingCl.jenjang : $('#cld-jenjang').value, kelas: editingCl ? editingCl.kelas : $('#cld-kelas').value,
+      homeroom: $('#cld-homeroom').value, capacity: $('#cld-capacity').value, note: $('#cld-note').value, is_active: $('#cld-status').value === '1'
+    };
+    var finish = function () {
+      App.setLoading(btn, true, 'Menyimpan...');
+      App.api('api/master/classes', { method: 'POST', data: body })
+        .then(function (res) { cdlg.close(); App.toast('success', res.message); take(res.data); })
+        .catch(function (err) { U.showErrors(cform, cErr, 'cld-err-', err.status === 422 ? err.errors : {}, err.message); })
+        .then(function () { App.setLoading(btn, false); });
+    };
+    if (editingCl && editingCl.is_active && body.is_active === false && editingCl.active_students > 0) {
+      App.confirm({
+        title: 'Nonaktifkan kelas?', message: 'Kelas tidak muncul lagi sebagai pilihan untuk santri baru atau pindah kelas. Santri yang sudah di kelas ini tetap tercatat, dan kelas dapat diaktifkan kembali kapan saja.',
+        details: [{ label: 'Kelas', value: editingCl.jenjang + ' ' + editingCl.kelas }, { label: 'Santri aktif', value: String(editingCl.active_students) }], confirmText: 'Nonaktifkan', tone: 'danger'
+      }).then(function (yes) { if (yes) { finish(); } });
+      return;
+    }
+    finish();
+  });
+
+  function deleteRoom(c) {
+    App.confirm({
+      title: c.in_rule ? 'Hapus pengaturan kelas?' : 'Hapus kelas?',
+      message: c.in_rule ? 'Wali kelas, kapasitas, dan catatan kelas ini dihapus. Kelas tetap tersedia karena dibentuk aturan jenjang.' : 'Kelas ini belum dipakai santri. Penghapusan tidak dapat dibatalkan.',
+      details: [{ label: 'Kelas', value: c.jenjang + ' ' + c.kelas }], confirmText: 'Hapus', tone: 'danger'
+    }).then(function (yes) {
+      if (!yes) { return; }
+      App.api('api/master/classes/' + c.id, { method: 'DELETE' })
+        .then(function (res) { App.toast('success', res.message); take(res.data); })
+        .catch(function (e) { App.toast('error', e.message); });
+    });
+  }
+
+  /* ======================================================================
      TAHUN AJARAN
      ====================================================================== */
   var ytbody = $('#ay-tbody');
@@ -243,6 +340,7 @@
 
   /* ---------- Pasang ---------- */
   if (ready.levels === false) { $('#lv-notready').hidden = false; $('#lv-add').disabled = true; }
+  if (ready.classrooms === false) { $('#cl-notready').hidden = false; $('#cl-add').disabled = true; }
   if (ready.years === false) { $('#ay-notready').hidden = false; $('#ay-add').disabled = true; }
-  renderLevels(); renderYears();
+  renderLevels(); renderRooms(); renderYears();
 })();
