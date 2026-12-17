@@ -375,11 +375,33 @@ $links = [
                     <span class="field-error" id="lvd-err-kind"></span>
                 </div>
                 <div class="field span-2" data-field="grades">
-                    <label class="label" for="lvd-grades" id="lvd-grades-l">Jumlah Tingkat <span class="req" aria-hidden="true">*</span></label>
-                    <input class="input" id="lvd-grades" name="grades" maxlength="255">
-                    <span class="hint" id="lvd-grades-h"></span>
+                    <div id="lvd-angka-box">
+                        <label class="label" for="lvd-grades">Jumlah Tingkat <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input" id="lvd-grades" name="grades" inputmode="numeric" maxlength="2" placeholder="6">
+                        <span class="hint">Contoh: 6 untuk kelas 1–6.</span>
+                    </div>
+                    <div id="lvd-label-box" hidden>
+                        <div class="form-grid">
+                            <div class="field">
+                                <label class="label" for="lvd-prefix">Awalan Nama Kelas</label>
+                                <input class="input" id="lvd-prefix" maxlength="10" placeholder="Mis. TK" style="text-transform:uppercase">
+                            </div>
+                            <div class="field">
+                                <label class="label" for="lvd-tiers">Tingkat (urut, dipisah koma) <span class="req" aria-hidden="true">*</span></label>
+                                <input class="input" id="lvd-tiers" maxlength="80" placeholder="A, B, C">
+                            </div>
+                        </div>
+                        <span class="hint">Dari tingkat terendah ke tertinggi. Awalan "TK" + tingkat "A, B, C" menjadi TK A, TK B, TK C. Awalan boleh dikosongkan.</span>
+                    </div>
                     <span class="field-error" id="lvd-err-grades"></span>
                 </div>
+                <div class="field span-2" data-field="sections" id="lvd-sections-f">
+                    <label class="label" for="lvd-sections">Rombel / Paralel</label>
+                    <input class="input" id="lvd-sections" name="sections" maxlength="60" placeholder="A, B, C">
+                    <span class="hint">Rombel yang tersedia pada setiap tingkat, mis. A, B, C menjadi 1A, 1B, 1C, 2A, … Kosong = bebas (rombel diketik saat mengisi kelas santri).</span>
+                    <span class="field-error" id="lvd-err-sections"></span>
+                </div>
+                <div class="span-2 lv-preview" id="lvd-preview" aria-live="polite"></div>
                 <div class="field span-2" data-field="next_code">
                     <label class="label" for="lvd-next">Setelah Kelas Terakhir</label>
                     <select class="select" id="lvd-next" name="next_code"></select>

@@ -486,7 +486,7 @@ final class MasterDataService
 
         $notes = [];
         if ($old['name'] !== $d['name']) { $notes[] = 'Nama: ' . $old['name'] . ' → ' . $d['name']; }
-        if ($old['kind'] !== $d['kind'] || $old['grades'] !== $d['grades']) { $notes[] = 'Aturan kelas: ' . self::levelRule($old) . ' → ' . self::levelRule($d); }
+        if ($old['kind'] !== $d['kind'] || $old['grades'] !== $d['grades'] || implode(',', $old['sections']) !== $d['sections']) { $notes[] = 'Aturan kelas: ' . self::levelRule($old) . ' → ' . self::levelRule($d); }
         if ($old['next_code'] !== $d['next_code']) { $notes[] = 'Setelah kelas terakhir: ' . ($old['next_code'] ?? 'lulus') . ' → ' . ($d['next_code'] ?? 'lulus'); }
         if (($old['print_name'] ?? '') !== ($d['print_name'] ?? '')) { $notes[] = 'Nama cetak: ' . ($old['print_name'] ?? '-') . ' → ' . ($d['print_name'] ?? '-'); }
         if ($old['sort_order'] !== $d['sort_order']) { $notes[] = 'Urutan: ' . $old['sort_order'] . ' → ' . $d['sort_order']; }
@@ -536,7 +536,11 @@ final class MasterDataService
     /** Ringkasan aturan untuk audit: "Bernomor 1–6" / "TK A, TK B". */
     private static function levelRule(array $l): string
     {
-        return $l['kind'] === 'angka' ? 'kelas 1–' . (int) $l['grades'] : implode(', ', Level::splitLabels((string) $l['grades']));
+        if ($l['kind'] !== 'angka') {
+            return implode(', ', Level::splitLabels((string) $l['grades']));
+        }
+        $sec = is_array($l['sections'] ?? null) ? $l['sections'] : Level::splitSections((string) ($l['sections'] ?? ''));
+        return 'kelas 1–' . (int) $l['grades'] . ($sec ? ', rombel ' . implode('/', $sec) : ', rombel bebas');
     }
 
     /** @return array{0:array,1:array<string,string>} */
@@ -591,6 +595,20 @@ final class MasterDataService
             }
         }
 
+        $sections = '';
+        if ($kind === 'angka') {
+            $rawSec = trim((string) ($in['sections'] ?? ''));
+            $list   = Level::splitSections($rawSec);
+            $given  = array_filter(array_map('trim', explode(',', $rawSec)), static fn (string $p): bool => $p !== '');
+            if (count($list) !== count(array_unique(array_map('strtoupper', $given)))) {
+                $e['sections'] = 'Rombel hanya huruf A–Z (maks. 3 huruf per rombel), dipisah koma (mis. A, B, C).';
+            } elseif (count($list) > Level::MAX_SECTIONS) {
+                $e['sections'] = 'Maksimal ' . Level::MAX_SECTIONS . ' rombel.';
+            } else {
+                $sections = implode(',', $list);
+            }
+        }
+
         $next = trim((string) ($in['next_code'] ?? ''));
         $next = $next === '' ? null : strtoupper($next);
         if ($next !== null) {
@@ -623,8 +641,10 @@ final class MasterDataService
         }
 
         // Aturan kelas baru tidak boleh membuat kelas santri yang tadinya dikenali menjadi tidak dikenali.
-        if ($existing !== null && $kind !== '' && $grades !== '' && ($kind !== $existing['kind'] || $grades !== $existing['grades']) && !isset($e['grades'])) {
-            $probe = ['kind' => $kind, 'grades' => $grades, 'labels' => $kind === 'label' ? explode(',', $grades) : [], 'count' => $kind === 'angka' ? (int) $grades : count(explode(',', $grades))];
+        $oldSections = implode(',', $existing['sections'] ?? []);
+        if ($existing !== null && $kind !== '' && $grades !== '' && ($kind !== $existing['kind'] || $grades !== $existing['grades'] || $sections !== $oldSections) && !isset($e['grades']) && !isset($e['sections'])) {
+            $probe = ['kind' => $kind, 'grades' => $grades, 'labels' => $kind === 'label' ? explode(',', $grades) : [], 'count' => $kind === 'angka' ? (int) $grades : count(explode(',', $grades)), 'sections' => $kind === 'angka' ? explode(',', $sections === '' ? '' : $sections) : []];
+            $probe['sections'] = array_values(array_filter($probe['sections'], static fn (string $s): bool => $s !== ''));
             $broken = [];
             foreach (Student::classes()[$code] ?? [] as $k) {
                 if (ClassLadder::parseWith($existing, $k) !== null && ClassLadder::parseWith($probe, $k) === null) {
@@ -632,12 +652,13 @@ final class MasterDataService
                 }
             }
             if ($broken) {
-                $e['grades'] = 'Aturan ini tidak cocok dengan kelas yang masih dipakai santri (' . implode(', ', array_slice($broken, 0, 4)) . '). Pindahkan santri tersebut dulu atau sesuaikan aturannya.';
+                $key = $kind === 'angka' && $grades === $existing['grades'] && $kind === $existing['kind'] ? 'sections' : 'grades';
+                $e[$key] = 'Aturan ini tidak cocok dengan kelas yang masih dipakai santri (' . implode(', ', array_slice($broken, 0, 4)) . '). Pindahkan santri tersebut dulu atau sesuaikan aturannya.';
             }
         }
 
         return [[
-            'code' => $code, 'name' => $name, 'kind' => $kind, 'grades' => $grades, 'next_code' => $next,
+            'code' => $code, 'name' => $name, 'kind' => $kind, 'grades' => $grades, 'sections' => $sections, 'next_code' => $next,
             'print_name' => $print === '' ? null : $print, 'sort_order' => $sort, 'is_active' => (bool) $active,
         ], $e];
     }

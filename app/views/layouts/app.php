@@ -137,6 +137,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
 
 <script type="application/json" id="flash-data"><?= json_for_script($flash) ?></script>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+<script src="<?= e(asset('js/dropdown.js')) ?>" defer></script>
 <?= $this->yieldSection('scripts') ?>
 </body>
 </html>

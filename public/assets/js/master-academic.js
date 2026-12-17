@@ -37,8 +37,8 @@
       if (l.print_name) { el('div', 'cell-sub', 'Judul cetak: ' + l.print_name, nm); }
 
       var rule = el('td', null, null, tr);
-      el('div', 'cell-main', l.kind === 'angka' ? 'Kelas 1–' + l.count + ' + rombel (mis. ' + (l.classes[0] || '1A') + ')' : l.classes.join(' → '), rule);
-      el('div', 'cell-sub', l.kind === 'angka' ? 'Bernomor' : 'Bernama', rule);
+      el('div', 'cell-main', l.kind === 'angka' ? 'Kelas 1–' + l.count + ' · rombel ' + (l.sections.length ? l.sections.join(', ') : 'bebas') : l.classes.join(' → '), rule);
+      el('div', 'cell-sub', l.kind === 'angka' ? (l.sections.length ? 'mis. ' + l.classes.slice(0, 4).join(', ') + (l.classes.length > 4 ? ', …' : '') : 'Bernomor, rombel diketik saat mengisi kelas') : 'Bernama', rule);
 
       var nx = el('td', null, null, tr);
       if (l.next_code) {
@@ -60,15 +60,40 @@
   }
 
   var ldlg = $('#lv-dialog'), lform = $('#lv-form'), lErr = $('#lvd-error'), editingLv = null;
-  var GRADE_UI = {
-    angka: { label: 'Jumlah Tingkat', ph: '6', hint: 'Contoh: 6 untuk kelas 1–6. Rombel (A, B, …) ditulis saat mengisi kelas santri, mis. 4A.' },
-    label: { label: 'Nama Kelas (urut, dipisah koma)', ph: 'TK A, TK B', hint: 'Dari tingkat terendah ke tertinggi. Contoh: TK A, TK B.' }
-  };
+  /** Pecah "TK A,TK B" menjadi awalan "TK" + tingkat "A, B" (bila semua nama berawalan sama). */
+  function splitLabels(str) {
+    var labels = String(str || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var first = labels.length ? labels[0].split(' ')[0] : '';
+    var common = labels.length > 0 && labels.every(function (x) { return x.indexOf(' ') > 0 && x.split(' ')[0] === first; });
+    return common ? { prefix: first, tiers: labels.map(function (x) { return x.slice(first.length + 1); }).join(', ') } : { prefix: '', tiers: labels.join(', ') };
+  }
+  function composeLabels() {
+    var prefix = $('#lvd-prefix').value.trim().toUpperCase().replace(/\s+/g, ' ');
+    return $('#lvd-tiers').value.split(',').map(function (t) { return t.trim().replace(/\s+/g, ' '); }).filter(Boolean)
+      .map(function (t) { return prefix ? prefix + ' ' + t : t; }).join(', ');
+  }
+  function sectionList() { return $('#lvd-sections').value.split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean); }
+  /** Pratinjau kelas yang terbentuk dari isian saat ini. */
+  function preview() {
+    var box = $('#lvd-preview'), out = [];
+    if ($('#lvd-kind').value === 'angka') {
+      var n = parseInt($('#lvd-grades').value, 10), sec = sectionList();
+      if (n >= 1 && n <= 12) {
+        var show = Math.min(n, 3);
+        for (var i = 1; i <= show; i++) { out.push((sec.length ? sec : ['A']).map(function (x) { return i + x; }).join(', ')); }
+        box.textContent = 'Kelas yang terbentuk: ' + out.join(' · ') + (n > show ? ' · … sampai ' + n + (sec.length ? sec[sec.length - 1] : 'A') : '') + (sec.length ? '' : ' (rombel bebas — A hanya contoh)');
+        return;
+      }
+    } else {
+      var labels = composeLabels().split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (labels.length) { box.textContent = 'Urutan kelas: ' + labels.join(' → '); return; }
+    }
+    box.textContent = '';
+  }
   function gradeUi() {
-    var k = $('#lvd-kind').value, g = GRADE_UI[k] || GRADE_UI.angka;
-    $('#lvd-grades-l').firstChild.nodeValue = g.label + ' ';
-    var inp = $('#lvd-grades'); inp.placeholder = g.ph; inp.inputMode = k === 'angka' ? 'numeric' : 'text';
-    $('#lvd-grades-h').textContent = g.hint;
+    var angka = $('#lvd-kind').value === 'angka';
+    $('#lvd-angka-box').hidden = !angka; $('#lvd-label-box').hidden = angka; $('#lvd-sections-f').hidden = !angka;
+    preview();
   }
   function fillNext(self, current) {
     var sel = $('#lvd-next'); sel.textContent = '';
@@ -84,14 +109,23 @@
     $('#lvd-status-field').hidden = !l;
     $('#lvd-kind').value = l ? l.kind : 'angka';
     fillNext(l, l ? l.next_code : '');
+    $('#lvd-grades').value = ''; $('#lvd-sections').value = 'A, B'; $('#lvd-prefix').value = ''; $('#lvd-tiers').value = '';
     if (l) {
       $('#lvd-code').value = l.code; $('#lvd-name').value = l.name;
-      $('#lvd-grades').value = l.kind === 'angka' ? l.grades : String(l.grades).split(',').join(', ');
+      $('#lvd-sections').value = (l.sections || []).join(', ');
+      if (l.kind === 'angka') { $('#lvd-grades').value = l.grades; } else { var sp = splitLabels(l.grades); $('#lvd-prefix').value = sp.prefix; $('#lvd-tiers').value = sp.tiers; }
       $('#lvd-print').value = l.print_name || ''; $('#lvd-sort').value = l.sort_order; $('#lvd-status').value = l.is_active ? '1' : '0';
     }
     gradeUi(); ldlg.showModal(); (l ? $('#lvd-name') : $('#lvd-code')).focus();
   }
-  $('#lvd-kind').addEventListener('change', function () { $('#lvd-grades').value = ''; gradeUi(); });
+  $('#lvd-kind').addEventListener('change', function () {
+    if ($('#lvd-kind').value === 'label' && !$('#lvd-tiers').value) { $('#lvd-prefix').value = $('#lvd-code').value || ''; $('#lvd-tiers').value = 'A, B'; }
+    if ($('#lvd-kind').value === 'angka' && !$('#lvd-grades').value) { $('#lvd-grades').value = '6'; }
+    gradeUi();
+  });
+  ['#lvd-grades', '#lvd-sections', '#lvd-prefix', '#lvd-tiers'].forEach(function (id) { $(id).addEventListener('input', preview); });
+  $('#lvd-grades').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D+/g, ''); });
+  $('#lvd-prefix').addEventListener('input', function (e) { e.target.value = e.target.value.toUpperCase(); });
   $('#lvd-code').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase(); });
   $('#lvd-sort').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D+/g, ''); });
   $('#lv-add').addEventListener('click', function () { openLevel(null); });
@@ -99,7 +133,8 @@
   lform.addEventListener('submit', function (e) {
     e.preventDefault(); U.clearErrors(lform, lErr);
     var btn = $('#lvd-save');
-    var body = { name: $('#lvd-name').value, kind: $('#lvd-kind').value, grades: $('#lvd-grades').value, next_code: $('#lvd-next').value, print_name: $('#lvd-print').value, sort_order: $('#lvd-sort').value };
+    var isAngka = $('#lvd-kind').value === 'angka';
+    var body = { name: $('#lvd-name').value, kind: $('#lvd-kind').value, grades: isAngka ? $('#lvd-grades').value : composeLabels(), sections: isAngka ? sectionList().join(',') : '', next_code: $('#lvd-next').value, print_name: $('#lvd-print').value, sort_order: $('#lvd-sort').value };
     if (editingLv) { body.is_active = $('#lvd-status').value === '1'; } else { body.code = $('#lvd-code').value; }
     var finish = function () {
       App.setLoading(btn, true, 'Menyimpan...');

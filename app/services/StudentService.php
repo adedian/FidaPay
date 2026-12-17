@@ -258,6 +258,10 @@ final class StudentService
             $e['kelas'] = 'Kelas wajib diisi.';
         } elseif (mb_strlen($kelas) > 20 || !preg_match('/^[A-Z0-9][A-Z0-9 .\-\/]*$/', $kelas)) {
             $e['kelas'] = 'Kelas hanya boleh huruf, angka, spasi, titik, atau tanda hubung (maks. 20 karakter).';
+        } elseif (!isset($e['jenjang']) && ($existing === null || $existing['jenjang'] !== $jenjang || mb_strtoupper((string) $existing['kelas']) !== $kelas)
+            && ClassLadder::parse($jenjang, $kelas) === null) {
+            $sample = array_slice(Level::defaultFor(Level::find($jenjang)), 0, 6);
+            $e['kelas'] = 'Kelas ' . $kelas . ' tidak dikenal di jenjang ' . $jenjang . ' (mis. ' . implode(', ', $sample) . '). Kelas diatur di Master Data → Jenjang.';
         }
 
         $code = null;

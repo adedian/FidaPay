@@ -10,6 +10,7 @@ use App\Models\Level;
  * (App\Models\Level):
  *
  *   "angka" (mis. SD 1..6): "1A".."5A" -> kelas berikutnya dengan rombel yang sama ("1A" -> "2A", "3B" -> "4B").
+ *                           Rombel yang sah diatur di Master Jenjang (mis. A, B, C); kosong = bebas (sampai 3 huruf).
  *                           Kelas terakhir + Naik -> jenjang berikutnya (kelas 1, rombel A) atau LULUS bila tidak ada.
  *   "label" (mis. TK):      "TK A" -> "TK B"; kelas terakhir + Naik -> kelas pertama jenjang berikutnya atau LULUS.
  *
@@ -39,7 +40,14 @@ final class ClassLadder
                 return null;
             }
             $n = (int) $m[1];
-            return ($n >= 1 && $n <= $level['count']) ? ['kind' => 'angka', 'index' => $n, 'suffix' => $m[2], 'label' => (string) $n] : null;
+            if ($n < 1 || $n > $level['count']) {
+                return null;
+            }
+            $sections = $level['sections'] ?? [];
+            if ($sections !== [] && !in_array($m[2], $sections, true)) {
+                return null;
+            }
+            return ['kind' => 'angka', 'index' => $n, 'suffix' => $m[2], 'label' => (string) $n];
         }
         $key = str_replace(' ', '', $kelas);
         foreach ($level['labels'] as $i => $label) {
@@ -75,7 +83,7 @@ final class ClassLadder
         if ($to === null || $to['count'] < 1) {
             return ['type' => 'lulus'];
         }
-        return ['type' => 'naik', 'jenjang' => $to['code'], 'kelas' => self::classAt($to, 1, $to['kind'] === 'angka' ? 'A' : '')];
+        return ['type' => 'naik', 'jenjang' => $to['code'], 'kelas' => self::classAt($to, 1, $to['kind'] === 'angka' ? ($to['sections'][0] ?? 'A') : '')];
     }
 
     /**

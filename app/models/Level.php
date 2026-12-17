@@ -8,7 +8,8 @@ use PDOException;
 
 /**
  * Master jenjang pendidikan (TK, SD, ...). Aturan kelas tiap jenjang:
- *   kind "angka"  tingkat 1..N + rombel opsional ("1A", "3B"); "grades" = jumlah tingkat (mis. "6")
+ *   kind "angka"  tingkat 1..N + rombel ("1A", "3B"); "grades" = jumlah tingkat (mis. "6"); "sections" = daftar rombel
+ *                 yang sah ("A,B,C"). Kosong = rombel bebas (sampai 3 huruf).
  *   kind "label"  daftar nama kelas berurutan ("TK A,TK B"); "grades" = daftar dipisah koma
  * Setelah kelas terakhir, santri pindah ke jenjang "next_code" atau lulus (alumni) bila kosong.
  * Kode jenjang tidak pernah berubah setelah dibuat karena dirujuk santri, tabungan, dan pembayaran.
@@ -21,6 +22,7 @@ final class Level
         'label' => 'Bernama — daftar nama kelas berurutan (mis. TK A, TK B)',
     ];
     public const MAX_GRADES = 12;
+    public const MAX_SECTIONS = 12;
 
     /** Dipakai bila tabel belum ada (migrasi 005 belum dijalankan) agar seluruh aplikasi tetap berfungsi. */
     private const FALLBACK = [
@@ -30,6 +32,8 @@ final class Level
 
     /** @var array<string,array>|null */
     private static ?array $cache = null;
+    /** Kolom "sections" ada? (false sebelum migrasi 006 dijalankan) */
+    private static bool $hasSections = true;
 
     public static function flush(): void
     {
@@ -48,6 +52,7 @@ final class Level
             $rows = self::FALLBACK;
         }
         $out = [];
+        self::$hasSections = $rows === [] || array_key_exists('sections', $rows[0]);
         foreach ($rows as $r) {
             $kind   = $r['kind'] === 'label' ? 'label' : 'angka';
             $grades = (string) $r['grades'];
@@ -58,6 +63,7 @@ final class Level
                 'kind'       => $kind,
                 'grades'     => $grades,
                 'labels'     => $kind === 'label' ? self::splitLabels($grades) : [],
+                'sections'   => $kind === 'angka' ? self::splitSections((string) ($r['sections'] ?? '')) : [],
                 'count'      => $kind === 'angka' ? max(1, min(self::MAX_GRADES, (int) $grades)) : count(self::splitLabels($grades)),
                 'next_code'  => $r['next_code'] === null || $r['next_code'] === '' ? null : (string) $r['next_code'],
                 'print_name' => $r['print_name'] === null || $r['print_name'] === '' ? null : (string) $r['print_name'],
@@ -129,8 +135,11 @@ final class Level
             return $l['labels'];
         }
         $out = [];
+        $sections = $l['sections'] !== [] ? $l['sections'] : ['A'];
         for ($i = 1; $i <= $l['count']; $i++) {
-            $out[] = $i . 'A';
+            foreach ($sections as $s) {
+                $out[] = $i . $s;
+            }
         }
         return $out;
     }
@@ -157,6 +166,19 @@ final class Level
         foreach (explode(',', $raw) as $p) {
             $p = mb_strtoupper(trim((string) preg_replace('/\s+/u', ' ', $p)));
             if ($p !== '' && !in_array($p, $out, true)) {
+                $out[] = $p;
+            }
+        }
+        return $out;
+    }
+
+    /** "a, B ,b" → ["A","B"] (huruf besar A–Z, 1–3 huruf, tanpa duplikat; yang tidak sah dibuang). @return string[] */
+    public static function splitSections(string $raw): array
+    {
+        $out = [];
+        foreach (explode(',', $raw) as $p) {
+            $p = strtoupper(trim($p));
+            if (preg_match('/^[A-Z]{1,3}$/', $p) && !in_array($p, $out, true)) {
                 $out[] = $p;
             }
         }
@@ -196,20 +218,34 @@ final class Level
 
     public static function insert(array $d): int
     {
-        Database::execute(
-            'INSERT INTO levels (code, name, kind, grades, next_code, print_name, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
-            [$d['code'], $d['name'], $d['kind'], $d['grades'], $d['next_code'], $d['print_name'], $d['sort_order']]
-        );
+        if (self::$hasSections) {
+            Database::execute(
+                'INSERT INTO levels (code, name, kind, grades, sections, next_code, print_name, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)',
+                [$d['code'], $d['name'], $d['kind'], $d['grades'], $d['sections'], $d['next_code'], $d['print_name'], $d['sort_order']]
+            );
+        } else {
+            Database::execute(
+                'INSERT INTO levels (code, name, kind, grades, next_code, print_name, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
+                [$d['code'], $d['name'], $d['kind'], $d['grades'], $d['next_code'], $d['print_name'], $d['sort_order']]
+            );
+        }
         self::flush();
         return Database::lastInsertId();
     }
 
     public static function update(int $id, array $d): void
     {
-        Database::execute(
-            'UPDATE levels SET name = ?, kind = ?, grades = ?, next_code = ?, print_name = ?, sort_order = ?, is_active = ? WHERE id = ?',
-            [$d['name'], $d['kind'], $d['grades'], $d['next_code'], $d['print_name'], $d['sort_order'], $d['is_active'] ? 1 : 0, $id]
-        );
+        if (self::$hasSections) {
+            Database::execute(
+                'UPDATE levels SET name = ?, kind = ?, grades = ?, sections = ?, next_code = ?, print_name = ?, sort_order = ?, is_active = ? WHERE id = ?',
+                [$d['name'], $d['kind'], $d['grades'], $d['sections'], $d['next_code'], $d['print_name'], $d['sort_order'], $d['is_active'] ? 1 : 0, $id]
+            );
+        } else {
+            Database::execute(
+                'UPDATE levels SET name = ?, kind = ?, grades = ?, next_code = ?, print_name = ?, sort_order = ?, is_active = ? WHERE id = ?',
+                [$d['name'], $d['kind'], $d['grades'], $d['next_code'], $d['print_name'], $d['sort_order'], $d['is_active'] ? 1 : 0, $id]
+            );
+        }
         self::flush();
     }
 

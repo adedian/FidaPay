@@ -368,6 +368,7 @@ CREATE TABLE IF NOT EXISTS `levels` (
   `name`       VARCHAR(60)  NOT NULL,
   `kind`       VARCHAR(8)   NOT NULL DEFAULT 'angka' COMMENT 'angka = kelas 1..N + rombel (1A); label = daftar nama kelas (TK A, TK B)',
   `grades`     VARCHAR(255) NOT NULL COMMENT 'angka: jumlah tingkat; label: daftar dipisah koma',
+  `sections`   VARCHAR(100) NOT NULL DEFAULT '' COMMENT 'jenjang bernomor: rombel yang sah, mis. A,B,C (kosong = bebas)',
   `next_code`  VARCHAR(10)  NULL COMMENT 'jenjang tujuan setelah kelas terakhir; NULL = lulus (alumni)',
   `print_name` VARCHAR(60)  NULL COMMENT 'nama pada judul cetak rekap, mis. TK / KB',
   `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 10,
@@ -393,13 +394,13 @@ CREATE TABLE IF NOT EXISTS `academic_years` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 005
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 006
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 
