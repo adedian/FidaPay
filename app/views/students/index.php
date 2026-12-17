@@ -27,7 +27,7 @@ $this->endSection(); ?>
     </div>
     <div class="field">
         <label class="label" for="f-jenjang">Jenjang</label>
-        <select class="select" id="f-jenjang"><option value="">Semua</option><option value="TK">TK</option><option value="SD">SD</option></select>
+        <select class="select" id="f-jenjang"><?= jenjang_options('Semua') ?></select>
     </div>
     <div class="field">
         <label class="label" for="f-kelas">Kelas</label>
@@ -84,7 +84,7 @@ $this->endSection(); ?>
                 </div>
                 <div class="field" data-field="jenjang">
                     <label class="label" for="sd-jenjang">Jenjang <span class="req" aria-hidden="true">*</span></label>
-                    <select class="select" id="sd-jenjang" name="jenjang" required><option value="">Pilih jenjang</option><option value="TK">TK</option><option value="SD">SD</option></select>
+                    <select class="select" id="sd-jenjang" name="jenjang" required><?= jenjang_options('Pilih jenjang') ?></select>
                     <span class="field-error" id="err-jenjang"></span>
                 </div>
                 <div class="field" data-field="kelas">

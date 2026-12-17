@@ -33,7 +33,7 @@ $this->endSection(); ?>
     <div class="toolbar-more" id="f-more">
     <div class="field">
         <label class="label" for="f-jenjang">Jenjang</label>
-        <select class="select" id="f-jenjang"><option value="">Semua</option><option value="TK">TK</option><option value="SD">SD</option></select>
+        <select class="select" id="f-jenjang"><?= jenjang_options('Semua') ?></select>
     </div>
     <div class="field">
         <label class="label" for="f-kelas">Kelas</label>

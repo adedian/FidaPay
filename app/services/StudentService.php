@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\Auth;
 use App\Models\AuditLog;
+use App\Models\Level;
 use App\Models\PaymentCategory;
 use App\Models\Student;
 use App\Models\StudentFee;
@@ -17,15 +18,11 @@ final class StudentService
 {
     public const PER_PAGE = [10, 25, 50];
     public const MSG_ALUMNI = 'Santri ini sudah lulus (alumni). Datanya dikelola di menu Tabungan Alumni.';
-    public const DEFAULT_CLASSES = [
-        'TK' => ['TK A', 'TK B'],
-        'SD' => ['1A', '2A', '3A', '4A', '5A', '6A'],
-    ];
 
     /** Rapikan parameter query dari klien menjadi filter yang aman. */
     public static function filtersFromQuery(array $q): array
     {
-        $jenjang = in_array($q['jenjang'] ?? '', ['TK', 'SD'], true) ? $q['jenjang'] : '';
+        $jenjang = Level::exists((string) ($q['jenjang'] ?? '')) ? (string) $q['jenjang'] : '';
         $status  = in_array($q['status'] ?? '', ['aktif', 'nonaktif', 'semua'], true) ? $q['status'] : 'aktif';
         $sort    = in_array($q['sort'] ?? '', ['name', 'code', 'kelas', 'urut', 'saldo'], true) ? $q['sort'] : 'name';
         $per     = (int) ($q['per_page'] ?? 25);
@@ -86,10 +83,11 @@ final class StudentService
     {
         $used = Student::classes();
         $out  = [];
-        foreach (['TK', 'SD'] as $j) {
-            $all = array_values(array_unique(array_merge($used[$j], self::DEFAULT_CLASSES[$j])));
+        $defaults = Level::defaultClasses();
+        foreach (Level::codes() as $j) {
+            $all = array_values(array_unique(array_merge($used[$j] ?? [], $defaults[$j] ?? [])));
             usort($all, static fn (string $a, string $b): int => ((int) $a <=> (int) $b) ?: strnatcasecmp($a, $b));
-            $out[$j] = ['used' => $used[$j], 'all' => $all];
+            $out[$j] = ['used' => $used[$j] ?? [], 'all' => $all];
         }
         return $out;
     }
@@ -249,8 +247,10 @@ final class StudentService
         }
 
         $jenjang = strtoupper($str('jenjang'));
-        if (!in_array($jenjang, ['TK', 'SD'], true)) {
+        if (!Level::exists($jenjang)) {
             $e['jenjang'] = 'Jenjang wajib dipilih.';
+        } elseif (!Level::isActive($jenjang) && ($existing === null || $existing['jenjang'] !== $jenjang)) {
+            $e['jenjang'] = 'Jenjang ' . $jenjang . ' sedang nonaktif.';
         }
 
         $kelas = mb_strtoupper($str('kelas'));

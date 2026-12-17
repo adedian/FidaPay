@@ -50,10 +50,10 @@ final class PrintService
         return min(7.2, floor((250 - 47.5) / max(1, $rows) * 10) / 10);
     }
 
-    /** Judul mengikuti jenjang: TK -> "Rekap Tabungan TK / KB", SD -> "Rekap Tabungan SD". */
+    /** Judul mengikuti jenjang (nama cetak dari Master Jenjang): TK -> "Rekap Tabungan TK / KB", SD -> "Rekap Tabungan SD". */
     public static function title(string $jenjang): string
     {
-        return $jenjang === 'TK' ? 'Rekap Tabungan TK / KB' : 'Rekap Tabungan ' . $jenjang;
+        return 'Rekap Tabungan ' . \App\Models\Level::printName($jenjang);
     }
 
     /** Angka gaya akuntansi: 50.000; nol pada $dashZero tampil "-". */

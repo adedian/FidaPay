@@ -38,7 +38,10 @@ final class Savings
      */
     public static function byJenjang(): array
     {
-        $out = ['TK' => ['jenjang' => 'TK', 'santri' => 0, 'saldo' => 0], 'SD' => ['jenjang' => 'SD', 'santri' => 0, 'saldo' => 0]];
+        $out = [];
+        foreach (Level::all() as $code => $l) {
+            $out[$code] = ['jenjang' => $code, 'name' => $l['name'], 'santri' => 0, 'saldo' => 0];
+        }
         $rows = Database::fetchAll(
             "SELECT s.jenjang, SUM(s.status = 'aktif') AS santri, COALESCE(SUM(b.saldo), 0) AS saldo
                FROM students s JOIN " . Database::STUDENT_BALANCES . " b ON b.student_id = s.id
@@ -46,7 +49,7 @@ final class Savings
               GROUP BY s.jenjang"
         );
         foreach ($rows as $r) {
-            $out[$r['jenjang']] = ['jenjang' => $r['jenjang'], 'santri' => (int) $r['santri'], 'saldo' => (int) $r['saldo']];
+            $out[$r['jenjang']] = ['jenjang' => $r['jenjang'], 'name' => Level::name($r['jenjang']), 'santri' => (int) $r['santri'], 'saldo' => (int) $r['saldo']];
         }
         return $out;
     }
@@ -323,7 +326,7 @@ final class Savings
     /** Pilihan filter yang benar-benar ada di data: kelas per jenjang & tahun periode. */
     public static function filterOptions(): array
     {
-        $classes = ['TK' => [], 'SD' => []];
+        $classes = Level::emptyMap();
         foreach (Database::fetchAll('SELECT DISTINCT jenjang, kelas FROM savings_transactions WHERE deleted_at IS NULL ORDER BY jenjang, CAST(kelas AS UNSIGNED), kelas') as $r) {
             $classes[$r['jenjang']][] = $r['kelas'];
         }

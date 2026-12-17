@@ -22,7 +22,7 @@
                 </div>
                 <div class="field" data-field="jenjang">
                     <label class="label" for="ed-jenjang">Jenjang <span class="req" aria-hidden="true">*</span></label>
-                    <select class="select" id="ed-jenjang" name="jenjang" required><option value="TK">TK</option><option value="SD">SD</option></select>
+                    <select class="select" id="ed-jenjang" name="jenjang" required><?= jenjang_options() ?></select>
                     <span class="field-error" id="err-jenjang"></span>
                 </div>
                 <div class="field" data-field="kelas">

@@ -5,7 +5,7 @@
  */
 $this->set('title', 'Master Data');
 $this->set('heading', 'Master Data');
-$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, dan jenis/nama item. Hanya Super Admin yang dapat membuka halaman ini.');
+$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, dan tahun ajaran. Hanya Super Admin yang dapat membuka halaman ini.');
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
@@ -15,11 +15,13 @@ $tabs = [
     'tarif'    => ['Tarif Santri',        'wallet'],
     'kategori' => ['Kategori Pembayaran', 'tag'],
     'jenis'    => ['Jenis & Nama Item',   'list'],
+    'jenjang'  => ['Jenjang',             'graduation-cap'],
+    'tahun'    => ['Tahun Ajaran',        'calendar'],
     'lain'     => ['Data Lainnya',        'layers'],
 ];
 $links = [
     ['/santri',          'users',         'Data Santri',        'Tambah, ubah, dan nonaktifkan santri; tarif per santri juga bisa diatur dari sini.'],
-    ['/santri/kenaikan', 'trending-up',   'Kenaikan Kelas',     'Proses kenaikan kelas dan kelulusan per tahun ajaran.'],
+    ['/santri/kenaikan', 'trending-up',   'Kenaikan Kelas',     'Proses kenaikan kelas dan kelulusan; memakai jenjang dan tahun ajaran dari Master Data.'],
     ['/pengguna',        'user-round',    'Pengguna',           'Akun operator, admin, dan super admin beserta perannya.'],
     ['/pengaturan',      'settings',      'Identitas Lembaga',  'Nama dan logo lembaga yang tampil di sidebar dan halaman login.'],
     ['/audit',           'scroll-text',   'Audit Log',          'Riwayat perubahan, termasuk perubahan Master Data.'],
@@ -58,7 +60,7 @@ $links = [
                 </div>
                 <div class="field" data-field="jenjang">
                     <label class="label" for="bk-jenjang">Jenjang</label>
-                    <select class="select" id="bk-jenjang"><option value="">Semua jenjang</option><option value="TK">TK</option><option value="SD">SD</option></select>
+                    <select class="select" id="bk-jenjang"><?= jenjang_options('Semua jenjang') ?></select>
                 </div>
                 <div class="field" data-field="kelas">
                     <label class="label" for="bk-kelas">Kelas</label>
@@ -85,7 +87,7 @@ $links = [
         </div>
         <div class="field">
             <label class="label" for="ff-jenjang">Jenjang</label>
-            <select class="select" id="ff-jenjang"><option value="">Semua</option><option value="TK">TK</option><option value="SD">SD</option></select>
+            <select class="select" id="ff-jenjang"><?= jenjang_options('Semua') ?></select>
         </div>
         <div class="field">
             <label class="label" for="ff-kelas">Kelas</label>
@@ -183,6 +185,54 @@ $links = [
             <div class="empty-icon"><?= icon('list') ?></div>
             <h3>Belum ada jenis/nama</h3>
             <p>Tambahkan pilihan agar pengisian form Pembayaran lebih cepat dan seragam.</p>
+        </div>
+    </section>
+</section>
+
+<!-- ============ Jenjang ============ -->
+<section class="tab-panel" id="panel-jenjang" role="tabpanel" aria-labelledby="tab-jenjang" hidden>
+    <div class="alert alert-warning" id="lv-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel jenjang belum tersedia di database ini. Jalankan migrasi <b>005_jenjang_tahun_ajaran</b> terlebih dahulu.</div></div>
+    <div class="cluster-between master-bar">
+        <p class="muted master-bar-text">Jenjang menentukan pilihan di Data Santri, Tabungan, dan laporan, serta urutan kelas saat Kenaikan Kelas. Setiap jenjang punya aturan kelas sendiri dan tujuan setelah kelas terakhir (jenjang berikutnya atau lulus).</p>
+        <button type="button" class="btn btn-primary" id="lv-add"><?= icon('plus') ?>Tambah Jenjang</button>
+    </div>
+    <section class="card card-flush" aria-label="Daftar jenjang">
+        <div class="table-wrap">
+            <table class="table table-stack">
+                <thead><tr>
+                    <th data-stack="title">Jenjang</th>
+                    <th>Aturan Kelas</th>
+                    <th>Setelah Kelas Terakhir</th>
+                    <th class="num">Santri</th>
+                    <th>Status</th>
+                    <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
+                </tr></thead>
+                <tbody id="lv-tbody"></tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<!-- ============ Tahun Ajaran ============ -->
+<section class="tab-panel" id="panel-tahun" role="tabpanel" aria-labelledby="tab-tahun" hidden>
+    <div class="alert alert-warning" id="ay-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel tahun ajaran belum tersedia di database ini. Jalankan migrasi <b>005_jenjang_tahun_ajaran</b> terlebih dahulu.</div></div>
+    <div class="cluster-between master-bar">
+        <p class="muted master-bar-text">Satu tahun ajaran berstatus <b>aktif</b> (sedang berjalan); itu menjadi pilihan awal di Kenaikan Kelas. Tahun ajaran tujuan kenaikan kelas otomatis terdaftar di sini.</p>
+        <button type="button" class="btn btn-primary" id="ay-add"><?= icon('plus') ?>Tambah Tahun Ajaran</button>
+    </div>
+    <section class="card card-flush" aria-label="Daftar tahun ajaran">
+        <div class="table-wrap">
+            <table class="table table-stack">
+                <thead><tr>
+                    <th data-stack="title">Tahun Ajaran</th>
+                    <th>Periode</th>
+                    <th class="num">Proses Kenaikan</th>
+                    <th class="num">Alumni</th>
+                    <th>Status</th>
+                    <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
+                </tr></thead>
+                <tbody id="ay-tbody"></tbody>
+            </table>
         </div>
     </section>
 </section>
@@ -296,9 +346,113 @@ $links = [
     </form>
 </dialog>
 
+<!-- ============ Dialog: jenjang ============ -->
+<dialog class="modal modal-lg" id="lv-dialog" aria-labelledby="lvd-title">
+    <form id="lv-form" novalidate autocomplete="off">
+        <div class="modal-head">
+            <span class="modal-icon" aria-hidden="true"><?= icon('graduation-cap') ?></span>
+            <h2 id="lvd-title">Tambah Jenjang</h2>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-danger" id="lvd-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+            <div class="form-grid">
+                <div class="field" data-field="code">
+                    <label class="label" for="lvd-code">Kode <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="lvd-code" name="code" maxlength="10" placeholder="Mis. SMP" style="text-transform:uppercase">
+                    <span class="hint">Singkat (huruf/angka). Tidak dapat diubah setelah dibuat.</span>
+                    <span class="field-error" id="lvd-err-code"></span>
+                </div>
+                <div class="field" data-field="name">
+                    <label class="label" for="lvd-name">Nama Jenjang <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="lvd-name" name="name" maxlength="60" placeholder="Mis. Sekolah Menengah Pertama">
+                    <span class="field-error" id="lvd-err-name"></span>
+                </div>
+                <div class="field span-2" data-field="kind">
+                    <label class="label" for="lvd-kind">Bentuk Kelas <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" id="lvd-kind" name="kind">
+                        <?php foreach ($initial['level_kinds'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
+                    </select>
+                    <span class="field-error" id="lvd-err-kind"></span>
+                </div>
+                <div class="field span-2" data-field="grades">
+                    <label class="label" for="lvd-grades" id="lvd-grades-l">Jumlah Tingkat <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="lvd-grades" name="grades" maxlength="255">
+                    <span class="hint" id="lvd-grades-h"></span>
+                    <span class="field-error" id="lvd-err-grades"></span>
+                </div>
+                <div class="field span-2" data-field="next_code">
+                    <label class="label" for="lvd-next">Setelah Kelas Terakhir</label>
+                    <select class="select" id="lvd-next" name="next_code"></select>
+                    <span class="hint">Tujuan santri yang naik dari kelas terakhir jenjang ini: pindah ke jenjang lain atau lulus menjadi alumni.</span>
+                    <span class="field-error" id="lvd-err-next_code"></span>
+                </div>
+                <div class="field" data-field="print_name">
+                    <label class="label" for="lvd-print">Nama pada Cetak Rekap</label>
+                    <input class="input" id="lvd-print" name="print_name" maxlength="60" placeholder="Mis. TK / KB">
+                    <span class="hint">Kosong = memakai kode jenjang.</span>
+                    <span class="field-error" id="lvd-err-print_name"></span>
+                </div>
+                <div class="field" data-field="sort_order">
+                    <label class="label" for="lvd-sort">Urutan Tampil</label>
+                    <input class="input" id="lvd-sort" name="sort_order" inputmode="numeric" maxlength="3" placeholder="otomatis">
+                    <span class="hint">Angka kecil tampil lebih dulu.</span>
+                    <span class="field-error" id="lvd-err-sort_order"></span>
+                </div>
+                <div class="field span-2" data-field="is_active" id="lvd-status-field" hidden>
+                    <label class="label" for="lvd-status">Status</label>
+                    <select class="select" id="lvd-status" name="is_active"><option value="1">Aktif — dapat dipilih untuk data baru</option><option value="0">Nonaktif — disembunyikan dari pilihan baru</option></select>
+                    <span class="field-error" id="lvd-err-is_active"></span>
+                </div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" id="lvd-cancel">Batal</button>
+            <button type="submit" class="btn btn-primary" id="lvd-save">Simpan</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ============ Dialog: tahun ajaran ============ -->
+<dialog class="modal" id="ay-dialog" aria-labelledby="ayd-title">
+    <form id="ay-form" novalidate autocomplete="off">
+        <div class="modal-head">
+            <span class="modal-icon" aria-hidden="true"><?= icon('calendar') ?></span>
+            <h2 id="ayd-title">Tambah Tahun Ajaran</h2>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-danger" id="ayd-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+            <div class="form-grid">
+                <div class="field span-2" data-field="start_year">
+                    <label class="label" for="ayd-year">Tahun Mulai <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="ayd-year" name="start_year" inputmode="numeric" maxlength="4" placeholder="Mis. 2026">
+                    <span class="hint" id="ayd-year-h">Tahun ajaran = tahun mulai / tahun berikutnya (2026 → 2026/2027).</span>
+                    <span class="field-error" id="ayd-err-start_year"></span>
+                </div>
+                <div class="field" data-field="start_date">
+                    <label class="label" for="ayd-start">Tanggal Mulai</label>
+                    <input class="input" type="date" id="ayd-start" name="start_date" min="2000-01-01" max="2100-12-31">
+                    <span class="hint">Kosong = 1 Juli.</span>
+                    <span class="field-error" id="ayd-err-start_date"></span>
+                </div>
+                <div class="field" data-field="end_date">
+                    <label class="label" for="ayd-end">Tanggal Selesai</label>
+                    <input class="input" type="date" id="ayd-end" name="end_date" min="2000-01-01" max="2100-12-31">
+                    <span class="hint">Kosong = 30 Juni.</span>
+                    <span class="field-error" id="ayd-err-end_date"></span>
+                </div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" id="ayd-cancel">Batal</button>
+            <button type="submit" class="btn btn-primary" id="ayd-save">Simpan</button>
+        </div>
+    </form>
+</dialog>
+
 <script type="application/json" id="master-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
 <script src="<?= e(asset('js/fees-ui.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master.js')) ?>" defer></script>
+<script src="<?= e(asset('js/master-academic.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

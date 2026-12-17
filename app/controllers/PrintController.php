@@ -59,7 +59,7 @@ final class PrintController extends Controller
     /** GET /print/rekap?jenjang=&kelas=&inactive=1&skip_empty=1 — cetak massal satu kelas */
     public function batch(Request $request): Response
     {
-        $jenjang = in_array($request->query('jenjang'), ['TK', 'SD'], true) ? (string) $request->query('jenjang') : '';
+        $jenjang = \App\Models\Level::exists((string) $request->query('jenjang')) ? (string) $request->query('jenjang') : '';
         $kelas   = mb_substr(mb_strtoupper(trim((string) $request->query('kelas', ''))), 0, 20);
         if ($kelas === '' && $jenjang === '') {
             throw new HttpException(422, 'Pilih jenjang atau kelas terlebih dahulu untuk cetak massal.');

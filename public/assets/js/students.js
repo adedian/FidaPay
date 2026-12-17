@@ -28,7 +28,7 @@
 
   function kelasFor(j) {
     if (j) { return classes[j].used; }
-    return Array.from(new Set(classes.TK.used.concat(classes.SD.used)));
+    return Array.from(new Set([].concat.apply([], Object.keys(classes).map(function (k) { return classes[k].used; }))));
   }
   function fillKelasFilter() {
     var opts = kelasFor(state.jenjang);

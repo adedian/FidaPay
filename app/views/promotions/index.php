@@ -18,7 +18,7 @@ $this->set('lead', 'Proses per kelas: tinjau daftar santri, tentukan Naik atau T
             </div>
             <div class="field">
                 <label class="label" for="p-jenjang">Jenjang</label>
-                <select class="select" id="p-jenjang"><option value="">Pilih jenjang</option><option value="TK">TK</option><option value="SD">SD</option></select>
+                <select class="select" id="p-jenjang"><?= jenjang_options('Pilih jenjang') ?></select>
             </div>
             <div class="field">
                 <label class="label" for="p-kelas">Kelas Asal</label>

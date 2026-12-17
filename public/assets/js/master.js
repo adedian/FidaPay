@@ -16,7 +16,7 @@
   try { raw = JSON.parse($('#master-data').textContent); } catch (e) { return; }
 
   var cats = raw.categories || [], presets = raw.presets || [], classes = raw.classes, types = raw.types || {};
-  var feeData = raw.fees, rev = raw.rev;
+  var feeData = raw.fees, rev = raw.rev, levels = raw.levels || [];
 
   function activeCats() { return cats.filter(function (c) { return c.is_active; }); }
   function catByCode(code) { for (var i = 0; i < cats.length; i++) { if (cats[i].code === code) { return cats[i]; } } return null; }
@@ -71,8 +71,23 @@
     });
     if (first) { first.focus(); } else if (message) { $('div', box).textContent = message; box.hidden = false; }
   }
+  /** Pilihan jenjang pada filter & tarif massal mengikuti Master Jenjang. */
+  function fillLevelSelects() {
+    [['#ff-jenjang', 'Semua'], ['#bk-jenjang', 'Semua jenjang']].forEach(function (p) {
+      var sel = $(p[0]), keep = sel.value;
+      sel.textContent = ''; opt(sel, '', p[1]);
+      levels.forEach(function (l) { opt(sel, l.code, l.code + (l.is_active ? '' : ' (nonaktif)')); });
+      sel.value = levels.some(function (l) { return l.code === keep; }) ? keep : '';
+    });
+    fstate.jenjang = $('#ff-jenjang').value;
+    fstate.kelas = fillKelas($('#ff-kelas'), fstate.jenjang, fstate.kelas, 'Semua');
+    fillKelas($('#bk-kelas'), $('#bk-jenjang').value, '', 'Semua kelas');
+  }
   function apply(snap) {
     if (!snap) { return; }
+    if (snap.levels) { levels = snap.levels; }
+    if (snap.classes) { classes = snap.classes; }
+    if (snap.levels || snap.classes) { fillLevelSelects(); }
     if (snap.categories) { cats = snap.categories; }
     if (snap.presets) { presets = snap.presets; }
     if (snap.rev != null) { rev = snap.rev; }
@@ -101,7 +116,7 @@
 
   function kelasFor(j) {
     if (j) { return classes[j].used; }
-    return Array.from(new Set(classes.TK.used.concat(classes.SD.used)));
+    return Array.from(new Set([].concat.apply([], Object.keys(classes).map(function (k) { return classes[k].used; }))));
   }
   function fillKelas(sel, j, current, allLabel) {
     sel.textContent = ''; opt(sel, '', allLabel);
@@ -491,6 +506,9 @@
         .catch(function (e) { App.toast('error', e.message); });
     });
   }
+
+  /* Dipakai master-academic.js (tab Jenjang & Tahun Ajaran) */
+  App.MasterUi = { raw: raw, el: el, opt: opt, clearErrors: clearErrors, showErrors: showErrors, actionBtn: actionBtn, apply: apply, showTab: showTab };
 
   /* ---------- Pasang ---------- */
   renderCategories(); fillCategorySelects(); renderPresets(); renderHead();

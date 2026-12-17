@@ -113,7 +113,7 @@
       var head = el('div', 'cls-group-head', null, sec);
       var left = el('div', 'cls-group-title', null, head);
       el('span', 'badge badge-outline', g.jenjang, left);
-      el('h3', null, g.jenjang === 'TK' ? 'Taman Kanak-kanak' : g.jenjang === 'SD' ? 'Sekolah Dasar' : g.jenjang, left);
+      el('h3', null, g.name || g.jenjang, left);
       var sub = el('div', 'cls-group-sub', null, head);
       el('span', 'muted small', 'Saldo akhir ' + g.jenjang, sub); money(sub, 'cls-group-val', g.totals.akhir);
       var grid = el('div', 'cls-grid', null, sec);

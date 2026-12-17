@@ -35,7 +35,7 @@ final class StudentController extends Controller
         Session::close();
         $q       = mb_substr((string) $request->query('q', ''), 0, 100);
         $limit   = min(20, max(1, (int) $request->query('limit', 8)));
-        $jenjang = in_array($request->query('jenjang'), ['TK', 'SD'], true) ? (string) $request->query('jenjang') : null;
+        $jenjang = \App\Models\Level::exists((string) $request->query('jenjang')) ? (string) $request->query('jenjang') : null;
         $active  = $request->query('status', 'aktif') !== 'semua';
 
         return $this->success(['items' => Student::search($q, $limit, $active, $jenjang)]);

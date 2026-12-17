@@ -112,7 +112,7 @@ final class SavingsService
 
         return [
             'q'          => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($q['q'] ?? ''))), 0, 100),
-            'jenjang'    => in_array($q['jenjang'] ?? '', ['TK', 'SD'], true) ? (string) $q['jenjang'] : '',
+            'jenjang'    => \App\Models\Level::exists((string) ($q['jenjang'] ?? '')) ? (string) $q['jenjang'] : '',
             'kelas'      => mb_substr(mb_strtoupper(trim((string) ($q['kelas'] ?? ''))), 0, 20),
             'month'      => ($month >= 1 && $month <= 12) ? $month : 0,
             'year'       => ($year >= 2000 && $year <= 2100) ? $year : 0,
@@ -358,7 +358,7 @@ final class SavingsService
         }
 
         $jenjang = strtoupper($squish($in['jenjang'] ?? ''));
-        if (!in_array($jenjang, ['TK', 'SD'], true)) {
+        if (!\App\Models\Level::exists($jenjang)) {
             $e['jenjang'] = 'Jenjang wajib dipilih.';
         }
 

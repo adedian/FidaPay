@@ -38,6 +38,19 @@ function csrf_field(): string
     return '<input type="hidden" name="_csrf" value="' . e(Csrf::token()) . '">';
 }
 
+/**
+ * Pilihan <option> jenjang dari Master Jenjang (jenjang nonaktif diberi tanda). $placeholder ditaruh paling atas
+ * dengan nilai kosong ("Semua", "Pilih jenjang"); null = tanpa placeholder.
+ */
+function jenjang_options(?string $placeholder = null): string
+{
+    $html = $placeholder === null ? '' : '<option value="">' . e($placeholder) . '</option>';
+    foreach (\App\Models\Level::all() as $code => $l) {
+        $html .= '<option value="' . e($code) . '">' . e($code) . ($l['is_active'] ? '' : ' (nonaktif)') . '</option>';
+    }
+    return $html;
+}
+
 /** Ikon dari sprite (public/assets/icons/sprite.svg). Hanya nama statis dari kode, bukan input pengguna. */
 function icon(string $name, string $class = ''): string
 {

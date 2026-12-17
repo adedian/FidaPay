@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ClassBalance;
+use App\Models\Level;
 use App\Models\Savings;
 use App\Models\SyncState;
 use DateTimeImmutable;
@@ -108,8 +109,11 @@ final class DashboardService
        ====================================================================== */
 
     public const PERIODS = ['day', 'month', 'year'];
-    /** Urutan tampil jenjang; jenjang lain (bila kelak ada) menyusul di belakang menurut abjad. */
-    public const JENJANG_ORDER = ['TK', 'SD'];
+    /** Urutan tampil jenjang mengikuti Master Jenjang (kolom "Urutan"). @return string[] */
+    public static function jenjangOrder(): array
+    {
+        return Level::codes();
+    }
 
     /** Parameter query klien → filter aman (nilai tak sah diganti bawaan: bulan berjalan, semua jenjang). */
     public static function classFilters(array $q, ?DateTimeImmutable $today = null): array
@@ -126,7 +130,7 @@ final class DashboardService
         $year  = (int) ($q['year'] ?? 0);
 
         return [
-            'jenjang' => (string) (in_array($q['jenjang'] ?? '', self::JENJANG_ORDER, true) ? $q['jenjang'] : ''),
+            'jenjang' => (string) (in_array($q['jenjang'] ?? '', self::jenjangOrder(), true) ? $q['jenjang'] : ''),
             'period'  => $period,
             'date'    => $date,
             'month'   => ($month >= 1 && $month <= 12) ? $month : (int) $today->format('n'),
@@ -168,7 +172,7 @@ final class DashboardService
         $add = static function (string $j, string $k) use (&$classes): void {
             $classes[ClassBalance::key($j, $k)] = [$j, $k];
         };
-        foreach (StudentService::DEFAULT_CLASSES as $j => $list) {
+        foreach (Level::defaultClasses() as $j => $list) {
             foreach ($list as $k) { $add($j, $k); }
         }
         foreach (ClassBalance::activeClasses() as [$j, $k]) { $add($j, $k); }
@@ -193,14 +197,16 @@ final class DashboardService
             ];
             $row['pindah'] = $row['akhir'] - $row['awal'] - $row['masuk'] + $row['keluar'];
             $groups[$j]['jenjang'] = $j;
+            $groups[$j]['name'] = Level::name($j);
             $groups[$j]['classes'][] = $row;
             $groups[$j]['totals'] = self::add($groups[$j]['totals'] ?? self::zero(), $row);
             $total = self::add($total, $row);
         }
 
-        uksort($groups, static function (string $a, string $b): int {
-            $ia = array_search($a, self::JENJANG_ORDER, true);
-            $ib = array_search($b, self::JENJANG_ORDER, true);
+        $order = self::jenjangOrder();
+        uksort($groups, static function (string $a, string $b) use ($order): int {
+            $ia = array_search($a, $order, true);
+            $ib = array_search($b, $order, true);
             return [$ia === false ? 99 : $ia, $a] <=> [$ib === false ? 99 : $ib, $b];
         });
         foreach ($groups as &$g) {
@@ -223,7 +229,7 @@ final class DashboardService
             'totals'  => $total,
             'groups'  => array_values($groups),
             'has_data' => $total['n'] > 0,
-            'options' => ['years' => $years, 'jenjang' => self::JENJANG_ORDER],
+            'options' => ['years' => $years, 'jenjang' => self::jenjangOrder()],
         ];
     }
 

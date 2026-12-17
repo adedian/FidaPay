@@ -94,6 +94,52 @@ final class MasterDataController extends Controller
         return $r['ok'] ? $this->success($this->snapshot(), 'Jenis item berhasil dihapus.') : $this->fail($r, 'Jenis item tidak ditemukan.');
     }
 
+    /* ---------- Jenjang ---------- */
+
+    public function storeLevel(Request $request): Response
+    {
+        $r = MasterDataService::createLevel($request->post(), $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Jenjang berhasil ditambahkan.', 201) : $this->fail($r);
+    }
+
+    public function updateLevel(Request $request, int $id): Response
+    {
+        $r = MasterDataService::updateLevel($id, $request->post(), $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Jenjang berhasil diperbarui.') : $this->fail($r, 'Jenjang tidak ditemukan.');
+    }
+
+    public function destroyLevel(Request $request, int $id): Response
+    {
+        $r = MasterDataService::deleteLevel($id, $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Jenjang berhasil dihapus.') : $this->fail($r, 'Jenjang tidak ditemukan.');
+    }
+
+    /* ---------- Tahun ajaran ---------- */
+
+    public function storeYear(Request $request): Response
+    {
+        $r = MasterDataService::createYear($request->post(), $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Tahun ajaran berhasil ditambahkan.', 201) : $this->fail($r);
+    }
+
+    public function updateYear(Request $request, int $id): Response
+    {
+        $r = MasterDataService::updateYear($id, $request->post(), $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Tahun ajaran berhasil diperbarui.') : $this->fail($r, 'Tahun ajaran tidak ditemukan.');
+    }
+
+    public function activateYear(Request $request, int $id): Response
+    {
+        $r = MasterDataService::activateYear($id, $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Tahun ajaran aktif diperbarui.') : $this->fail($r, 'Tahun ajaran tidak ditemukan.');
+    }
+
+    public function destroyYear(Request $request, int $id): Response
+    {
+        $r = MasterDataService::deleteYear($id, $this->actor());
+        return $r['ok'] ? $this->success(MasterDataService::academicSnapshot(), 'Tahun ajaran berhasil dihapus.') : $this->fail($r, 'Tahun ajaran tidak ditemukan.');
+    }
+
     /* ---------- Util ---------- */
 
     private function snapshot(): array

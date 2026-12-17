@@ -442,9 +442,9 @@
 
 /* Pratinjau logo di Pengaturan: kotak gelap agar terlihat seperti di sidebar */
 .st-logo-preview { width: 56px; height: 56px; background: var(--green-900); }
-.st-logo-preview.has-img { background: #fff; border-color: var(--line); }
+.st-logo-preview.has-img { width: 72px; height: 72px; background: transparent; border: 0; border-radius: 14px; }
 .st-logo-preview svg { width: 34px; height: 34px; }
-.st-logo-preview img { width: 44px; height: 44px; }
+.st-logo-preview img { width: 100%; height: 100%; object-fit: contain; }
 
 /* ==========================================================================
    Revisi 1 — badge info, riwayat kelas, hapus massal, tabel → kartu (mobile-first)

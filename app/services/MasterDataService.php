@@ -5,7 +5,9 @@ namespace App\Services;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\Level;
 use App\Models\PaymentCategory;
 use App\Models\PaymentPreset;
 use App\Models\Student;
@@ -36,6 +38,32 @@ final class MasterDataService
             'fees'       => self::feeListing($query),
             'classes'    => StudentService::classOptions(),
             'max_amount' => SavingsService::MAX_AMOUNT,
+            'levels'     => self::levelRows(),
+            'level_kinds' => Level::KINDS,
+            'years'      => self::yearRows(),
+            'ready'      => ['levels' => self::tableReady('levels'), 'years' => AcademicYear::available()],
+        ];
+    }
+
+    /** Apakah tabel master ada (migrasi 005 sudah dijalankan). */
+    private static function tableReady(string $table): bool
+    {
+        try {
+            Database::fetchValue("SELECT 1 FROM {$table} LIMIT 1");
+            return true;
+        } catch (PDOException) {
+            return false;
+        }
+    }
+
+    /** Ringkasan yang dikirim ulang ke klien setelah Jenjang/Tahun Ajaran berubah. */
+    public static function academicSnapshot(): array
+    {
+        return [
+            'rev'     => SyncState::revision(['master', 'students']),
+            'levels'  => self::levelRows(),
+            'years'   => self::yearRows(),
+            'classes' => StudentService::classOptions(),
         ];
     }
 
@@ -181,7 +209,7 @@ final class MasterDataService
         if (mb_strlen($desc) > 150) {
             $errors['description'] = 'Jenis/nama maksimal 150 karakter.';
         }
-        $jenjang = in_array($in['jenjang'] ?? '', ['TK', 'SD'], true) ? (string) $in['jenjang'] : '';
+        $jenjang = Level::exists((string) ($in['jenjang'] ?? '')) ? (string) $in['jenjang'] : '';
         $kelas   = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($in['kelas'] ?? ''))), 0, 20);
         $mode    = ($in['mode'] ?? 'all') === 'empty' ? 'empty' : 'all';
         $dry     = !empty($in['dry_run']);
@@ -396,6 +424,350 @@ final class MasterDataService
             AuditLog::record('Menghapus jenis item pembayaran', self::MODULE, $p['category_code'], PaymentCategory::name($p['category_code']) . ' — ' . $p['name']);
         });
         return ['ok' => true];
+    }
+
+    /* ---------- Jenjang ---------- */
+
+    /** Jenjang + pemakaiannya + pratinjau tangga kelas, untuk tabel Master Data. */
+    public static function levelRows(): array
+    {
+        $usage = Level::usage();
+        $rows  = [];
+        foreach (Level::all() as $code => $l) {
+            $u = $usage[$code] ?? ['students' => 0, 'active' => 0, 'tx' => 0, 'batches' => 0, 'next_from' => []];
+            $next = $l['next_code'] !== null ? Level::find($l['next_code']) : null;
+            $rows[] = $l + [
+                'kind_label' => Level::KINDS[$l['kind']] ?? $l['kind'],
+                'classes'    => Level::defaultFor($l),
+                'next_name'  => $next['name'] ?? null,
+                'students'   => $u['students'],
+                'active_students' => $u['active'],
+                'tx'         => $u['tx'],
+                'next_from'  => $u['next_from'],
+                'can_delete' => $u['students'] === 0 && $u['tx'] === 0 && $u['batches'] === 0 && $u['next_from'] === [] && count(Level::all()) > 1,
+            ];
+        }
+        return $rows;
+    }
+
+    public static function createLevel(array $in, array $actor): array
+    {
+        [$d, $errors] = self::cleanLevel($in, null);
+        if ($errors) {
+            return ['ok' => false, 'errors' => $errors, 'message' => 'Periksa kembali isian Anda.'];
+        }
+        $d['sort_order'] = $d['sort_order'] ?? Level::nextSort();
+        try {
+            Database::transaction(static function () use ($d): void {
+                Level::insert($d);
+                SyncState::bump('master');
+                AuditLog::record('Menambahkan jenjang', self::MODULE, $d['code'], $d['name'] . ' — ' . self::levelRule($d));
+            });
+        } catch (PDOException $e) {
+            if (self::isDuplicate($e)) {
+                return ['ok' => false, 'errors' => ['code' => 'Kode atau nama jenjang sudah dipakai.'], 'message' => 'Periksa kembali isian Anda.'];
+            }
+            throw $e;
+        }
+        return ['ok' => true];
+    }
+
+    public static function updateLevel(int $id, array $in, array $actor): array
+    {
+        $old = Level::findById($id);
+        if ($old === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        [$d, $errors] = self::cleanLevel($in, $old);
+        if ($errors) {
+            return ['ok' => false, 'errors' => $errors, 'message' => 'Periksa kembali isian Anda.'];
+        }
+        $d['sort_order'] = $d['sort_order'] ?? $old['sort_order'];
+
+        $notes = [];
+        if ($old['name'] !== $d['name']) { $notes[] = 'Nama: ' . $old['name'] . ' → ' . $d['name']; }
+        if ($old['kind'] !== $d['kind'] || $old['grades'] !== $d['grades']) { $notes[] = 'Aturan kelas: ' . self::levelRule($old) . ' → ' . self::levelRule($d); }
+        if ($old['next_code'] !== $d['next_code']) { $notes[] = 'Setelah kelas terakhir: ' . ($old['next_code'] ?? 'lulus') . ' → ' . ($d['next_code'] ?? 'lulus'); }
+        if (($old['print_name'] ?? '') !== ($d['print_name'] ?? '')) { $notes[] = 'Nama cetak: ' . ($old['print_name'] ?? '-') . ' → ' . ($d['print_name'] ?? '-'); }
+        if ($old['sort_order'] !== $d['sort_order']) { $notes[] = 'Urutan: ' . $old['sort_order'] . ' → ' . $d['sort_order']; }
+        if ($old['is_active'] !== $d['is_active']) { $notes[] = $d['is_active'] ? 'diaktifkan' : 'dinonaktifkan'; }
+
+        try {
+            Database::transaction(static function () use ($id, $d, $old, $notes): void {
+                Level::update($id, $d);
+                SyncState::bump('master', 'students');
+                if ($notes) {
+                    AuditLog::record('Mengubah jenjang', self::MODULE, $old['code'], $old['name'] . ': ' . implode('; ', $notes));
+                }
+            });
+        } catch (PDOException $e) {
+            if (self::isDuplicate($e)) {
+                return ['ok' => false, 'errors' => ['name' => 'Nama jenjang sudah dipakai.'], 'message' => 'Periksa kembali isian Anda.'];
+            }
+            throw $e;
+        }
+        return ['ok' => true];
+    }
+
+    public static function deleteLevel(int $id, array $actor): array
+    {
+        $l = Level::findById($id);
+        if ($l === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        $u = Level::usage()[$l['code']] ?? ['students' => 0, 'tx' => 0, 'batches' => 0, 'next_from' => []];
+        if ($u['students'] > 0 || $u['tx'] > 0 || $u['batches'] > 0) {
+            return ['ok' => false, 'message' => 'Jenjang ini sudah dipakai santri, tabungan, atau kenaikan kelas, jadi tidak dapat dihapus. Nonaktifkan saja agar tidak muncul untuk data baru.'];
+        }
+        if ($u['next_from']) {
+            return ['ok' => false, 'message' => 'Jenjang ini menjadi jenjang tujuan dari ' . implode(', ', $u['next_from']) . '. Ubah dulu aturan "setelah kelas terakhir" jenjang tersebut.'];
+        }
+        if (count(Level::all()) <= 1) {
+            return ['ok' => false, 'message' => 'Jenjang terakhir tidak dapat dihapus.'];
+        }
+        Database::transaction(static function () use ($id, $l): void {
+            Level::delete($id);
+            SyncState::bump('master');
+            AuditLog::record('Menghapus jenjang', self::MODULE, $l['code'], $l['name']);
+        });
+        return ['ok' => true];
+    }
+
+    /** Ringkasan aturan untuk audit: "Bernomor 1–6" / "TK A, TK B". */
+    private static function levelRule(array $l): string
+    {
+        return $l['kind'] === 'angka' ? 'kelas 1–' . (int) $l['grades'] : implode(', ', Level::splitLabels((string) $l['grades']));
+    }
+
+    /** @return array{0:array,1:array<string,string>} */
+    private static function cleanLevel(array $in, ?array $existing): array
+    {
+        $e = [];
+
+        if ($existing === null) {
+            $code = strtoupper(preg_replace('/\s+/', '', (string) ($in['code'] ?? '')));
+            if (!preg_match('/^[A-Z][A-Z0-9]{1,9}$/', $code)) {
+                $e['code'] = 'Kode 2–10 karakter: huruf dan angka, diawali huruf (mis. SMP).';
+            } elseif (Level::exists($code)) {
+                $e['code'] = 'Kode jenjang sudah dipakai.';
+            }
+        } else {
+            $code = $existing['code'];
+        }
+
+        $name = self::squish((string) ($in['name'] ?? ''));
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 60) {
+            $e['name'] = 'Nama jenjang 2–60 karakter.';
+        } elseif (Database::fetchValue('SELECT 1 FROM levels WHERE name = ? AND id <> ? LIMIT 1', [$name, $existing['id'] ?? 0])) {
+            $e['name'] = 'Nama jenjang sudah dipakai.';
+        }
+
+        $kind = (string) ($existing['kind'] ?? '');
+        $kind = isset($in['kind']) ? (string) $in['kind'] : $kind;
+        if (!isset(Level::KINDS[$kind])) {
+            $e['kind'] = 'Pilih bentuk kelas.';
+        }
+
+        $grades = '';
+        if ($kind === 'angka') {
+            $n = (string) ($in['grades'] ?? '');
+            if (!preg_match('/^\d{1,2}$/', $n) || (int) $n < 1 || (int) $n > Level::MAX_GRADES) {
+                $e['grades'] = 'Jumlah tingkat harus angka 1–' . Level::MAX_GRADES . '.';
+            } else {
+                $grades = (string) (int) $n;
+            }
+        } elseif ($kind === 'label') {
+            $labels = Level::splitLabels((string) ($in['grades'] ?? ''));
+            if ($labels === [] || count($labels) > Level::MAX_GRADES) {
+                $e['grades'] = 'Isi 1–' . Level::MAX_GRADES . ' nama kelas, dipisah koma (mis. TK A, TK B).';
+            } else {
+                foreach ($labels as $lb) {
+                    if (mb_strlen($lb) > 20 || !preg_match('/^[A-Z0-9][A-Z0-9 .\-\/]*$/u', $lb)) {
+                        $e['grades'] = 'Nama kelas "' . $lb . '" tidak valid (huruf/angka, maks. 20 karakter).';
+                        break;
+                    }
+                }
+                $grades = implode(',', $labels);
+            }
+        }
+
+        $next = trim((string) ($in['next_code'] ?? ''));
+        $next = $next === '' ? null : strtoupper($next);
+        if ($next !== null) {
+            if ($next === $code) {
+                $e['next_code'] = 'Jenjang tujuan tidak boleh sama dengan jenjang ini.';
+            } elseif (!Level::exists($next)) {
+                $e['next_code'] = 'Jenjang tujuan tidak dikenal.';
+            } else {
+                for ($cur = $next, $i = 0; $cur !== null && $i < 20; $i++) { // cegah putaran: A → B → A
+                    if ($cur === $code) {
+                        $e['next_code'] = 'Jenjang tujuan membentuk putaran (jenjang itu sudah menuju jenjang ini).';
+                        break;
+                    }
+                    $cur = Level::find($cur)['next_code'] ?? null;
+                }
+            }
+        }
+
+        $print = self::squish((string) ($in['print_name'] ?? ''));
+        if (mb_strlen($print) > 60) {
+            $e['print_name'] = 'Nama cetak maksimal 60 karakter.';
+        }
+        $sort   = self::cleanSort($in['sort_order'] ?? '', $e);
+        $active = !array_key_exists('is_active', $in) ? ($existing['is_active'] ?? true) : filter_var($in['is_active'], FILTER_VALIDATE_BOOLEAN);
+        if ($existing !== null && !$active && $existing['is_active']) {
+            $others = array_filter(Level::all(), static fn (array $l): bool => $l['is_active'] && $l['code'] !== $code);
+            if ($others === []) {
+                $e['is_active'] = 'Minimal satu jenjang harus tetap aktif.';
+            }
+        }
+
+        // Aturan kelas baru tidak boleh membuat kelas santri yang tadinya dikenali menjadi tidak dikenali.
+        if ($existing !== null && $kind !== '' && $grades !== '' && ($kind !== $existing['kind'] || $grades !== $existing['grades']) && !isset($e['grades'])) {
+            $probe = ['kind' => $kind, 'grades' => $grades, 'labels' => $kind === 'label' ? explode(',', $grades) : [], 'count' => $kind === 'angka' ? (int) $grades : count(explode(',', $grades))];
+            $broken = [];
+            foreach (Student::classes()[$code] ?? [] as $k) {
+                if (ClassLadder::parseWith($existing, $k) !== null && ClassLadder::parseWith($probe, $k) === null) {
+                    $broken[] = $k;
+                }
+            }
+            if ($broken) {
+                $e['grades'] = 'Aturan ini tidak cocok dengan kelas yang masih dipakai santri (' . implode(', ', array_slice($broken, 0, 4)) . '). Pindahkan santri tersebut dulu atau sesuaikan aturannya.';
+            }
+        }
+
+        return [[
+            'code' => $code, 'name' => $name, 'kind' => $kind, 'grades' => $grades, 'next_code' => $next,
+            'print_name' => $print === '' ? null : $print, 'sort_order' => $sort, 'is_active' => (bool) $active,
+        ], $e];
+    }
+
+    /* ---------- Tahun ajaran ---------- */
+
+    /** Tahun ajaran + pemakaiannya, untuk tabel Master Data. */
+    public static function yearRows(): array
+    {
+        $usage = AcademicYear::all() ? AcademicYear::usage() : [];
+        $rows  = [];
+        foreach (AcademicYear::all() as $label => $y) {
+            $u = $usage[$label] ?? ['batches' => 0, 'history' => 0, 'alumni' => 0];
+            $rows[] = $y + [
+                'batches'    => $u['batches'],
+                'history'    => $u['history'],
+                'alumni'     => $u['alumni'],
+                'can_delete' => !$y['is_active'] && $u['batches'] === 0 && $u['history'] === 0 && $u['alumni'] === 0,
+            ];
+        }
+        return $rows;
+    }
+
+    public static function createYear(array $in, array $actor): array
+    {
+        $e = [];
+        $start = (string) ($in['start_year'] ?? '');
+        $max   = (int) date('Y') + 2;
+        if (!preg_match('/^\d{4}$/', $start) || (int) $start < 2000 || (int) $start > $max) {
+            $e['start_year'] = 'Tahun mulai harus 2000–' . $max . ' (mis. 2026 untuk 2026/2027).';
+        }
+        $dates = self::cleanDates($in, $e, (int) $start);
+        if ($e) {
+            return ['ok' => false, 'errors' => $e, 'message' => 'Periksa kembali isian Anda.'];
+        }
+        $label = ClassLadder::yearLabel((int) $start);
+        if (AcademicYear::exists($label)) {
+            return ['ok' => false, 'errors' => ['start_year' => 'Tahun ajaran ' . $label . ' sudah ada.'], 'message' => 'Periksa kembali isian Anda.'];
+        }
+        try {
+            Database::transaction(static function () use ($label, $start, $dates): void {
+                AcademicYear::insert(['label' => $label, 'start_year' => (int) $start] + $dates);
+                SyncState::bump('master');
+                AuditLog::record('Menambahkan tahun ajaran', self::MODULE, $label, 'TA ' . $label);
+            });
+        } catch (PDOException $ex) {
+            if (self::isDuplicate($ex)) {
+                return ['ok' => false, 'errors' => ['start_year' => 'Tahun ajaran ' . $label . ' sudah ada.'], 'message' => 'Periksa kembali isian Anda.'];
+            }
+            throw $ex;
+        }
+        return ['ok' => true];
+    }
+
+    public static function updateYear(int $id, array $in, array $actor): array
+    {
+        $y = AcademicYear::findById($id);
+        if ($y === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        $e = [];
+        $dates = self::cleanDates($in, $e, $y['start_year']);
+        if ($e) {
+            return ['ok' => false, 'errors' => $e, 'message' => 'Periksa kembali isian Anda.'];
+        }
+        if ((string) $y['start_date'] !== $dates['start_date'] || (string) $y['end_date'] !== $dates['end_date']) {
+            Database::transaction(static function () use ($id, $y, $dates): void {
+                AcademicYear::update($id, $dates);
+                SyncState::bump('master');
+                AuditLog::record('Mengubah tahun ajaran', self::MODULE, $y['label'], 'TA ' . $y['label'] . ': ' . $dates['start_date'] . ' s/d ' . $dates['end_date']);
+            });
+        }
+        return ['ok' => true];
+    }
+
+    /** Jadikan tahun ajaran ini yang aktif (berjalan); tahun ajaran aktif sebelumnya otomatis tidak aktif. */
+    public static function activateYear(int $id, array $actor): array
+    {
+        $y = AcademicYear::findById($id);
+        if ($y === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        if (!$y['is_active']) {
+            $prev = AcademicYear::activeLabel();
+            Database::transaction(static function () use ($id, $y, $prev): void {
+                AcademicYear::activate($id);
+                SyncState::bump('master');
+                AuditLog::record('Mengaktifkan tahun ajaran', self::MODULE, $y['label'], 'TA aktif: ' . ($prev ?? '-') . ' → ' . $y['label']);
+            });
+        }
+        return ['ok' => true];
+    }
+
+    public static function deleteYear(int $id, array $actor): array
+    {
+        $y = AcademicYear::findById($id);
+        if ($y === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        $u = AcademicYear::usage()[$y['label']] ?? ['batches' => 0, 'history' => 0, 'alumni' => 0];
+        if ($y['is_active']) {
+            return ['ok' => false, 'message' => 'Tahun ajaran aktif tidak dapat dihapus. Aktifkan tahun ajaran lain lebih dulu.'];
+        }
+        if ($u['batches'] + $u['history'] + $u['alumni'] > 0) {
+            return ['ok' => false, 'message' => 'Tahun ajaran ini sudah dipakai pada kenaikan kelas atau data alumni, jadi tidak dapat dihapus.'];
+        }
+        Database::transaction(static function () use ($id, $y): void {
+            AcademicYear::delete($id);
+            SyncState::bump('master');
+            AuditLog::record('Menghapus tahun ajaran', self::MODULE, $y['label'], 'TA ' . $y['label']);
+        });
+        return ['ok' => true];
+    }
+
+    /** Tanggal mulai/selesai opsional; bawaan 1 Juli – 30 Juni. @return array{start_date:string,end_date:string} */
+    private static function cleanDates(array $in, array &$e, int $startYear): array
+    {
+        $parse = static function (mixed $v): ?string {
+            $v = trim((string) $v);
+            $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $v);
+            return ($d && $d->format('Y-m-d') === $v) ? $v : null;
+        };
+        $sRaw = trim((string) ($in['start_date'] ?? ''));
+        $eRaw = trim((string) ($in['end_date'] ?? ''));
+        $s = $sRaw === '' ? $startYear . '-07-01' : $parse($sRaw);
+        $en = $eRaw === '' ? ($startYear + 1) . '-06-30' : $parse($eRaw);
+        if ($s === null) { $e['start_date'] = 'Tanggal mulai tidak valid.'; }
+        if ($en === null) { $e['end_date'] = 'Tanggal selesai tidak valid.'; }
+        if ($s !== null && $en !== null && $en <= $s) { $e['end_date'] = 'Tanggal selesai harus setelah tanggal mulai.'; }
+        return ['start_date' => (string) $s, 'end_date' => (string) $en];
     }
 
     /* ---------- Validasi ---------- */

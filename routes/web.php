@@ -57,6 +57,13 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/api/master/presets', [MasterDataController::class, 'storePreset'], ['can:master.manage']);
     $router->put('/api/master/presets/{id:int}', [MasterDataController::class, 'updatePreset'], ['can:master.manage']);
     $router->delete('/api/master/presets/{id:int}', [MasterDataController::class, 'destroyPreset'], ['can:master.manage']);
+    $router->post('/api/master/levels', [MasterDataController::class, 'storeLevel'], ['can:master.manage']);
+    $router->put('/api/master/levels/{id:int}', [MasterDataController::class, 'updateLevel'], ['can:master.manage']);
+    $router->delete('/api/master/levels/{id:int}', [MasterDataController::class, 'destroyLevel'], ['can:master.manage']);
+    $router->post('/api/master/years', [MasterDataController::class, 'storeYear'], ['can:master.manage']);
+    $router->put('/api/master/years/{id:int}', [MasterDataController::class, 'updateYear'], ['can:master.manage']);
+    $router->put('/api/master/years/{id:int}/activate', [MasterDataController::class, 'activateYear'], ['can:master.manage']);
+    $router->delete('/api/master/years/{id:int}', [MasterDataController::class, 'destroyYear'], ['can:master.manage']);
 
     // Pengguna (Super Admin)
     $router->get('/pengguna', [UserController::class, 'index'], ['can:users.manage']);

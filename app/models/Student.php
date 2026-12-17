@@ -125,10 +125,10 @@ final class Student
         return array_map([self::class, 'present'], $rows);
     }
 
-    /** @return array{TK:string[],SD:string[]} kelas yang sudah dipakai, terurut alami */
+    /** @return array<string,string[]> kode jenjang => kelas yang sudah dipakai, terurut alami */
     public static function classes(): array
     {
-        $out = ['TK' => [], 'SD' => []];
+        $out = Level::emptyMap();
         $rows = Database::fetchAll("SELECT DISTINCT jenjang, kelas FROM students WHERE deleted_at IS NULL AND status <> 'alumni' ORDER BY jenjang, CAST(kelas AS UNSIGNED), kelas");
         foreach ($rows as $r) {
             $out[$r['jenjang']][] = $r['kelas'];

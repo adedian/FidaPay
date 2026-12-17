@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS `students` (
   `nis`          VARCHAR(30)  NULL,
   `no_urut`      INT UNSIGNED NULL,
   `name`         VARCHAR(100) NOT NULL,
-  `jenjang`      ENUM('TK','SD') NOT NULL,
+  `jenjang`      VARCHAR(10) NOT NULL,
   `kelas`        VARCHAR(20)  NOT NULL,
   `dawis_blok`   VARCHAR(100) NULL,
   `status`       ENUM('aktif','nonaktif','alumni') NOT NULL DEFAULT 'aktif',
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS `savings_transactions` (
   `transaction_date` DATE NOT NULL,
   `period_month`     TINYINT UNSIGNED NOT NULL,
   `period_year`      SMALLINT UNSIGNED NOT NULL,
-  `jenjang`          ENUM('TK','SD') NOT NULL,
+  `jenjang`          VARCHAR(10) NOT NULL,
   `kelas`            VARCHAR(20) NOT NULL,
   `mutation_type`    ENUM('masuk','keluar') NOT NULL,
   `amount`           BIGINT UNSIGNED NOT NULL COMMENT 'rupiah, integer',
@@ -179,9 +179,9 @@ CREATE TABLE IF NOT EXISTS `class_promotions` (
   `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `from_year`     VARCHAR(9)  NOT NULL COMMENT 'tahun ajaran asal, mis. 2025/2026',
   `to_year`       VARCHAR(9)  NOT NULL COMMENT 'tahun ajaran tujuan, mis. 2026/2027',
-  `jenjang_asal`  ENUM('TK','SD') NOT NULL,
+  `jenjang_asal`  VARCHAR(10) NOT NULL,
   `kelas_asal`    VARCHAR(20) NOT NULL,
-  `jenjang_tujuan` ENUM('TK','SD') NULL COMMENT 'NULL = lulus',
+  `jenjang_tujuan` VARCHAR(10) NULL COMMENT 'NULL = lulus',
   `kelas_tujuan`  VARCHAR(20) NULL COMMENT 'NULL = lulus',
   `count_naik`    INT UNSIGNED NOT NULL DEFAULT 0,
   `count_tinggal` INT UNSIGNED NOT NULL DEFAULT 0,
@@ -201,9 +201,9 @@ CREATE TABLE IF NOT EXISTS `student_class_history` (
   `promotion_id`     INT UNSIGNED NOT NULL,
   `from_year`        VARCHAR(9)  NOT NULL,
   `academic_year`    VARCHAR(9)  NOT NULL COMMENT 'tahun ajaran tujuan',
-  `previous_jenjang` ENUM('TK','SD') NOT NULL,
+  `previous_jenjang` VARCHAR(10) NOT NULL,
   `previous_class`   VARCHAR(20) NOT NULL,
-  `new_jenjang`      ENUM('TK','SD') NULL COMMENT 'NULL = lulus',
+  `new_jenjang`      VARCHAR(10) NULL COMMENT 'NULL = lulus',
   `new_class`        VARCHAR(20) NULL COMMENT 'NULL = lulus',
   `promotion_status` ENUM('naik','tidak_naik','lulus') NOT NULL,
   `processed_by`     INT UNSIGNED NOT NULL,
@@ -226,7 +226,7 @@ CREATE TABLE IF NOT EXISTS `payments` (
   `payment_code` VARCHAR(25) NOT NULL COMMENT 'PAY-YYYYMMDD-NNNN',
   `student_id`   INT UNSIGNED NOT NULL,
   `payment_date` DATE NOT NULL,
-  `jenjang`      ENUM('TK','SD') NOT NULL COMMENT 'snapshot saat transaksi dibuat',
+  `jenjang`      VARCHAR(10) NOT NULL COMMENT 'snapshot saat transaksi dibuat',
   `kelas`        VARCHAR(20) NOT NULL COMMENT 'snapshot saat transaksi dibuat',
   `notes`        VARCHAR(255) NULL,
   `created_by`   INT UNSIGNED NOT NULL,
@@ -358,13 +358,48 @@ CREATE TABLE IF NOT EXISTS `student_fees` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001, 002, 003 & 004
+-- Master Jenjang & Tahun Ajaran (Migrasi 005)
+--   levels          jenjang + aturan kelas (kind angka/label) + jenjang tujuan saat kelas terakhir naik (NULL = lulus)
+--   academic_years  daftar tahun ajaran; satu aktif
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `levels` (
+  `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `code`       VARCHAR(10)  NOT NULL COMMENT 'kode jenjang, dirujuk santri & transaksi (tidak berubah)',
+  `name`       VARCHAR(60)  NOT NULL,
+  `kind`       VARCHAR(8)   NOT NULL DEFAULT 'angka' COMMENT 'angka = kelas 1..N + rombel (1A); label = daftar nama kelas (TK A, TK B)',
+  `grades`     VARCHAR(255) NOT NULL COMMENT 'angka: jumlah tingkat; label: daftar dipisah koma',
+  `next_code`  VARCHAR(10)  NULL COMMENT 'jenjang tujuan setelah kelas terakhir; NULL = lulus (alumni)',
+  `print_name` VARCHAR(60)  NULL COMMENT 'nama pada judul cetak rekap, mis. TK / KB',
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 10,
+  `is_active`  TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_levels_code` (`code`),
+  UNIQUE KEY `uq_levels_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `academic_years` (
+  `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `label`      VARCHAR(9)   NOT NULL COMMENT 'mis. 2025/2026',
+  `start_year` SMALLINT UNSIGNED NOT NULL,
+  `start_date` DATE NULL,
+  `end_date`   DATE NULL,
+  `is_active`  TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'tahun ajaran berjalan (hanya satu)',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_academic_label` (`label`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 005
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 
@@ -372,6 +407,15 @@ INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan
 -- Data awal sistem (bukan data dummy)
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `sync_state` (`scope`,`revision`) VALUES ('savings',1),('students',1),('payments',1),('master',1);
+
+INSERT IGNORE INTO `levels` (`code`,`name`,`kind`,`grades`,`next_code`,`print_name`,`sort_order`) VALUES
+  ('TK','Taman Kanak-kanak','label','TK A,TK B','SD','TK / KB',10),
+  ('SD','Sekolah Dasar','angka','6',NULL,NULL,20);
+
+INSERT IGNORE INTO `academic_years` (`label`,`start_year`,`start_date`,`end_date`,`is_active`)
+SELECT CONCAT(t.y,'/',t.y+1), t.y, CONCAT(t.y,'-07-01'), CONCAT(t.y+1,'-06-30'),
+       (t.y = IF(MONTH(CURDATE()) >= 7, YEAR(CURDATE()), YEAR(CURDATE()) - 1))
+  FROM (SELECT 2024 AS y UNION ALL SELECT 2025 UNION ALL SELECT 2026 UNION ALL SELECT 2027) t;
 
 INSERT IGNORE INTO `settings` (`setting_key`,`setting_value`) VALUES
   ('school_name','Nama Lembaga'),

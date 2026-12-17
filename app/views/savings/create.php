@@ -37,7 +37,7 @@ $this->section('topbar'); ?>
                     <div class="field" data-field="jenjang">
                         <label class="label" for="f-jenjang">Jenjang <span class="req" aria-hidden="true">*</span></label>
                         <select class="select" id="f-jenjang" name="jenjang" required>
-                            <option value="">Pilih jenjang</option><option value="TK">TK</option><option value="SD">SD</option>
+                            <?= jenjang_options('Pilih jenjang') ?>
                         </select>
                         <span class="field-error" id="err-jenjang"></span>
                     </div>

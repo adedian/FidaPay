@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\Level;
 use App\Models\Promotion;
 use App\Models\SyncState;
 use PDOException;
@@ -34,14 +36,23 @@ final class PromotionService
     /** Pilihan layar proses: daftar tahun ajaran asal, bawaan, dan kelas yang punya santri aktif. */
     public static function options(): array
     {
-        $def   = ClassLadder::defaultFromStart();
         $years = [];
-        for ($y = $def + 1; $y >= $def - 4; $y--) {
-            $years[] = ['value' => ClassLadder::yearLabel($y), 'to' => ClassLadder::yearLabel($y + 1)];
+        $masterYears = AcademicYear::all(); // Master Tahun Ajaran (terbaru dulu); kosong bila migrasi 005 belum dijalankan
+        if ($masterYears) {
+            foreach ($masterYears as $y) {
+                $years[] = ['value' => $y['label'], 'to' => ClassLadder::yearLabel($y['start_year'] + 1), 'active' => $y['is_active']];
+            }
+            $default = AcademicYear::activeLabel() ?? $years[0]['value'];
+        } else {
+            $def = ClassLadder::defaultFromStart();
+            for ($y = $def + 1; $y >= $def - 4; $y--) {
+                $years[] = ['value' => ClassLadder::yearLabel($y), 'to' => ClassLadder::yearLabel($y + 1), 'active' => false];
+            }
+            $default = ClassLadder::yearLabel($def);
         }
         return [
             'years'        => $years,
-            'default_year' => ClassLadder::yearLabel($def),
+            'default_year' => $default,
             'classes'      => Promotion::classesWithStudents(),
             'recent'       => array_map([self::class, 'presentBatch'], Promotion::recentBatches(10)),
             'rev'          => SyncState::revision(['students']),
@@ -193,7 +204,10 @@ final class PromotionService
                     ]);
                 }
 
-                SyncState::bump('students');
+                if (AcademicYear::all() !== []) {
+                    AcademicYear::ensure($toYear, $start + 1); // tahun ajaran tujuan otomatis terdaftar di Master
+                }
+                SyncState::bump('students', 'master');
                 $tujuan = $next['type'] === 'lulus' ? 'Lulus' : $targetJenjang . ' ' . $targetKelas;
                 AuditLog::record(
                     'Memproses kenaikan kelas', 'Kenaikan Kelas', (string) $promoId,
@@ -245,8 +259,11 @@ final class PromotionService
         if ($start === null) {
             return [0, '', '', 'Tahun ajaran asal tidak valid (contoh: 2025/2026).'];
         }
+        if (AcademicYear::all() !== [] && !AcademicYear::exists($fromYear)) {
+            return [0, '', '', 'Tahun ajaran ' . $fromYear . ' belum terdaftar di Master Data → Tahun Ajaran.'];
+        }
         $jenjang = strtoupper(trim($jenjang));
-        if (!in_array($jenjang, ['TK', 'SD'], true)) {
+        if (!Level::exists($jenjang)) {
             return [0, '', '', 'Jenjang wajib dipilih.'];
         }
         $kelas = mb_strtoupper(trim((string) preg_replace('/\s+/u', ' ', $kelas)));

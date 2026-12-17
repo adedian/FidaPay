@@ -8,10 +8,10 @@ use App\Core\Database;
 /** Kenaikan kelas: batch per kelas per tahun ajaran + riwayat kelas per santri. */
 final class Promotion
 {
-    /** Kelas aktif yang punya santri aktif (untuk pilihan "Kelas Asal"), urut jenjang & kelas alami. @return array{TK:string[],SD:string[]} */
+    /** Kelas aktif yang punya santri aktif (untuk pilihan "Kelas Asal"), urut jenjang & kelas alami. @return array<string,string[]> */
     public static function classesWithStudents(): array
     {
-        $out  = ['TK' => [], 'SD' => []];
+        $out  = Level::emptyMap();
         $rows = Database::fetchAll(
             "SELECT DISTINCT jenjang, kelas FROM students
               WHERE status = 'aktif' AND deleted_at IS NULL

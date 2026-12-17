@@ -34,7 +34,7 @@
   function today() { var p = TODAY.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
   /* ---------- Kontrol filter ---------- */
-  function kelasOptions(j) { return j ? options.classes[j] : Array.from(new Set(options.classes.TK.concat(options.classes.SD))); }
+  function kelasOptions(j) { return j ? options.classes[j] : Array.from(new Set([].concat.apply([], Object.keys(options.classes).map(function (k) { return options.classes[k]; })))); }
   function fillKelas() {
     var opts = kelasOptions(state.jenjang); ctl.kelas.textContent = '';
     el('option', null, 'Semua', ctl.kelas).value = '';

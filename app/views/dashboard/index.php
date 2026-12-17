@@ -4,8 +4,6 @@ $user  = auth_user();
 $first = strtok((string) $user['name'], ' ') ?: (string) $user['name'];
 $sum   = $initial['summary'];
 $t     = $sum['totals'];
-$tk    = $sum['jenjang'][0] ?? ['santri' => 0];
-$sd    = $sum['jenjang'][1] ?? ['santri' => 0];
 
 $this->set('title', 'Dashboard');
 $this->set('heading', salam() . ', ' . $first);
@@ -41,7 +39,7 @@ $this->endSection(); ?>
     <div class="stat" data-stat-card="santri">
         <div class="stat-label"><?= icon('users') ?>Jumlah Santri</div>
         <div class="stat-value" data-stat="santri"><?= e(number_format($sum['santri'], 0, ',', '.')) ?></div>
-        <div class="stat-note" data-note="jenjang">TK <?= e($tk['santri']) ?> • SD <?= e($sd['santri']) ?></div>
+        <div class="stat-note" data-note="jenjang"><?= e(implode(' • ', array_map(static fn (array $j): string => $j['jenjang'] . ' ' . $j['santri'], $sum['jenjang']))) ?></div>
     </div>
 </div>
 
