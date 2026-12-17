@@ -15,7 +15,8 @@
 
   var raw;
   try { raw = JSON.parse($('#pay-detail-data').textContent); } catch (e) { return; }
-  var Pay = App.Pay, MONTHS = raw.months, canCreate = !!raw.can_create, canDelete = !!raw.can_delete;
+  var Pay = App.Pay; Pay.setCategories(raw.category_meta);
+  var MONTHS = raw.months, canCreate = !!raw.can_create, canDelete = !!raw.can_delete;
   var pay = raw.payment, rev = raw.rev;
   var dlg = $('#inst-dialog'), form = $('#inst-form'), activeItem = null, submitting = false;
 
@@ -45,7 +46,7 @@
   function renderItems() {
     var body = $('#items-body'); body.textContent = '';
     pay.items.forEach(function (it) {
-      var tr = el('tr', 'row-cat row-' + it.category, null, body);
+      var tr = el('tr', 'row-cat row-' + Pay.typeOf(it.category), null, body);
       var c = el('td', null, null, tr); c.appendChild(Pay.catBadge(it.category));
       var d = el('td', 'cell-desc', it.detail, tr); if (it.notes) { el('div', 'cell-sub', it.notes, d); }
       el('td', 'num amt', App.rupiah(it.due), tr);

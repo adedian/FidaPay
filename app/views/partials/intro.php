@@ -1,6 +1,6 @@
 <?php
 /**
- * Animasi pembuka sebelum halaman login (uang + tabungan, nuansa hijau).
+ * Animasi pembuka sebelum halaman login (uang + celengan ayam jago, nuansa hijau).
  * Hanya tampil bila <html data-intro> (lihat layouts/auth.php) dan pengguna tidak meminta
  * gerak berkurang. Seluruh logika ada di assets/js/intro.js, gaya di assets/css/intro.css.
  * Setiap benda jatuh diatur lewat data-drop (detik jeda) dan data-amount (rupiah yang bertambah).
@@ -36,26 +36,12 @@ $sparks = [0, 45, 90, 135, 180, 225, 270, 315];
                         <linearGradient id="ig-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF9E8"/><stop offset="1" stop-color="#EBD59C"/></linearGradient>
                         <linearGradient id="ig-coin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8E39A"/><stop offset="1" stop-color="#C99B2C"/></linearGradient>
                         <linearGradient id="ig-note" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#CBF0D4"/><stop offset="1" stop-color="#7FCB98"/></linearGradient>
-                        <!-- Benda hanya tampak di atas celah (y &lt; 104): terlihat "masuk" ke celengan -->
-                        <clipPath id="ig-clip"><rect x="-120" y="-420" width="560" height="524"/></clipPath>
+                        <!-- Benda hanya tampak di atas celah (y &lt; 118): terlihat "masuk" ke celengan ayam jago -->
+                        <clipPath id="ig-clip"><rect x="-120" y="-420" width="560" height="538"/></clipPath>
                     </defs>
-                    <ellipse class="pg-shadow" cx="160" cy="278" rx="104" ry="9" fill="rgba(0,0,0,.3)"/>
+                    <ellipse class="pg-shadow" cx="156" cy="278" rx="104" ry="9" fill="rgba(0,0,0,.3)"/>
                     <g class="pg-in"><g class="pg">
-                        <rect x="92" y="222" width="30" height="48" rx="12" fill="#E1C987"/>
-                        <rect x="200" y="222" width="30" height="48" rx="12" fill="#E1C987"/>
-                        <path d="M62 170c-27-4-31-27-15-35 11-5 21 4 13 13" fill="none" stroke="#D9B862" stroke-width="5" stroke-linecap="round"/>
-                        <ellipse cx="160" cy="176" rx="104" ry="78" fill="url(#ig-body)" stroke="#D9B862" stroke-width="4"/>
-                        <rect x="112" y="230" width="32" height="42" rx="13" fill="#F6E6B8" stroke="#D9B862" stroke-width="3"/>
-                        <rect x="180" y="230" width="32" height="42" rx="13" fill="#F6E6B8" stroke="#D9B862" stroke-width="3"/>
-                        <path d="M204 104 226 74 242 114Z" fill="#F0DAA0" stroke="#D9B862" stroke-width="3" stroke-linejoin="round"/>
-                        <ellipse cx="266" cy="180" rx="22" ry="19" fill="#F6DDA6" stroke="#D9B862" stroke-width="3"/>
-                        <ellipse cx="260" cy="180" rx="3" ry="5" fill="#B8923A"/><ellipse cx="272" cy="180" rx="3" ry="5" fill="#B8923A"/>
-                        <ellipse cx="236" cy="174" rx="10" ry="6" fill="#F2B9A0" opacity=".55"/>
-                        <circle class="pg-eye" cx="232" cy="152" r="5.5" fill="#14532D"/><circle cx="234" cy="150" r="1.6" fill="#fff"/>
-                        <rect x="130" y="98" width="60" height="11" rx="5.5" fill="#14532D"/>
-                        <circle cx="150" cy="184" r="31" fill="#166534"/>
-                        <circle cx="150" cy="184" r="26" fill="none" stroke="#D9B862" stroke-width="1.6"/>
-                        <text x="150" y="194" text-anchor="middle" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="27" font-weight="800" fill="#FAF3E0">Rp</text>
+                        <?php $this->partial('partials/rooster', ['grad' => 'ig-body', 'slot' => true]); ?>
                     </g></g>
 
                     <g clip-path="url(#ig-clip)">
@@ -71,7 +57,7 @@ $sparks = [0, 45, 90, 135, 180, 225, 270, 315];
                         ];
                         foreach ($drops as [$kind, $delay, $dx, $amount]): ?>
                         <g class="drop drop-<?= $kind ?>" data-drop="<?= $delay ?>" data-amount="<?= $amount ?>" style="--dx:<?= $dx ?>px">
-                            <g transform="translate(160 90)">
+                            <g transform="translate(155 90)">
                             <?php if ($kind === 'coin'): ?>
                                 <g class="coin-spin">
                                     <circle r="16" fill="url(#ig-coin)" stroke="#B8923A" stroke-width="2"/>

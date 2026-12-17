@@ -12,7 +12,6 @@ use App\Core\Database;
  */
 final class Payment
 {
-    public const CATEGORIES = ['spp' => 'SPP', 'antar_jemput' => 'Antar Jemput', 'lainnya' => 'Lain-lain'];
     public const STATUSES   = ['belum_bayar' => 'Belum Bayar', 'belum_lunas' => 'Belum Lunas', 'lunas' => 'Lunas'];
 
     /** Total cicilan aktif per komponen. */
@@ -56,27 +55,33 @@ final class Payment
         return $paid >= $due ? 'lunas' : 'belum_lunas';
     }
 
-    /** Keterangan komponen: SPP "Desember 2026"; antar jemput "Antar-Jemput — Desember 2026"; lain-lain "Biaya Kegiatan". */
+    /**
+     * Keterangan komponen menurut bentuk isian kategorinya: tipe spp "Desember 2026"; tipe antar jemput
+     * "Antar-Jemput — Desember 2026"; tipe lain-lain "Biaya Kegiatan".
+     */
     public static function detailLabel(string $category, ?int $month, ?int $year, ?string $description): string
     {
         $period = ($month && $year) ? bulan_nama($month) . ' ' . $year : '';
-        return match ($category) {
+        return match (PaymentCategory::type($category)) {
             'spp'          => $period,
             'antar_jemput' => trim(($description ?? '') . ($period !== '' ? ' — ' . $period : ''), ' —'),
             default        => (string) $description,
         };
     }
 
-    /** Kunci anti-duplikasi tagihan: SPP satu per santri per periode; antar jemput satu per santri per periode per jenis. */
+    /**
+     * Kunci anti-duplikasi tagihan: satu tagihan per santri per periode (tipe spp), atau per periode per jenis (tipe antar jemput).
+     * Format kategori bawaan dipertahankan ("spp:", "aj:") agar kunci data lama tetap berlaku; kategori buatan memakai "c:{kode}:".
+     */
     public static function dupKey(string $category, int $studentId, ?int $month, ?int $year, ?string $description): ?string
     {
-        if ($category === 'spp') {
-            return sprintf('spp:%d:%04d-%02d', $studentId, (int) $year, (int) $month);
-        }
-        if ($category === 'antar_jemput') {
-            return sprintf('aj:%d:%04d-%02d:%s', $studentId, (int) $year, (int) $month, md5(mb_strtolower(trim((string) $description))));
-        }
-        return null;
+        $period = sprintf('%04d-%02d', (int) $year, (int) $month);
+        $desc   = md5(mb_strtolower(trim((string) $description)));
+        return match (PaymentCategory::type($category)) {
+            'spp'          => $category === 'spp' ? sprintf('spp:%d:%s', $studentId, $period) : sprintf('c:%s:%d:%s', $category, $studentId, $period),
+            'antar_jemput' => $category === 'antar_jemput' ? sprintf('aj:%d:%s:%s', $studentId, $period, $desc) : sprintf('c:%s:%d:%s:%s', $category, $studentId, $period, $desc),
+            default        => null,
+        };
     }
 
     /* ---------- Tulis ---------- */
@@ -298,13 +303,13 @@ final class Payment
         return [
             'id'             => (int) $r['id'],
             'category'       => $r['category'],
-            'category_label' => self::CATEGORIES[$r['category']] ?? $r['category'],
+            'category_label' => PaymentCategory::name($r['category']),
             'period_month'   => $m,
             'period_year'    => $y,
             'description'    => $r['description'],
             'notes'          => $r['notes'],
             'detail'         => $detail,
-            'label'          => (self::CATEGORIES[$r['category']] ?? '') . ($detail !== '' ? ' — ' . $detail : ''),
+            'label'          => PaymentCategory::name($r['category']) . ($detail !== '' ? ' — ' . $detail : ''),
             'due'            => $due,
             'paid'           => $paid,
             'sisa'           => $due - $paid,
@@ -332,7 +337,7 @@ final class Payment
             $sql[] = 'p.student_id = ?';
             $p[]   = (int) $f['student_id'];
         }
-        if (!empty($f['category']) && isset(self::CATEGORIES[$f['category']])) {
+        if (!empty($f['category']) && PaymentCategory::exists((string) $f['category'])) {
             $sql[] = 'EXISTS (SELECT 1 FROM payment_items x WHERE x.payment_id = p.id AND x.deleted_at IS NULL AND x.category = ?)';
             $p[]   = $f['category'];
         }

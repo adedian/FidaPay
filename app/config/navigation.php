@@ -28,6 +28,7 @@ return [
         ['label' => 'Rekap Alumni',     'icon' => 'graduation-cap', 'path' => '/laporan/alumni', 'perm' => 'alumni.view', 'ready' => true],
     ]],
     ['label' => 'Sistem', 'items' => [
+        ['label' => 'Master Data',      'icon' => 'database',    'path' => '/master-data', 'perm' => 'master.manage',   'ready' => true],
         ['label' => 'Pengguna',         'icon' => 'user-round',  'path' => '/pengguna',   'perm' => 'users.manage',    'ready' => true],
         ['label' => 'Pengaturan',       'icon' => 'settings',    'path' => '/pengaturan', 'perm' => 'settings.manage', 'ready' => true],
         ['label' => 'Audit Log',        'icon' => 'scroll-text', 'path' => '/audit',      'perm' => 'audit.view',      'ready' => true],

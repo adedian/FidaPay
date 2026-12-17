@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Models\Payment;
+use App\Models\PaymentCategory;
 use App\Models\Student;
 use App\Models\SyncState;
 use App\Services\PaymentService;
@@ -22,7 +23,8 @@ final class PaymentController extends Controller
         return $this->view('payments/index', ['initial' => PaymentService::listing($request->query()) + $this->flags() + [
             'months'     => bulan_list(),
             'today'      => date('Y-m-d'),
-            'categories' => Payment::CATEGORIES,
+            'categories' => PaymentCategory::names(false),
+            'category_meta' => PaymentCategory::meta(),
             'statuses'   => Payment::STATUSES,
         ]]);
     }
@@ -44,7 +46,8 @@ final class PaymentController extends Controller
             'student'    => $pre,
             'payment'    => null,
             'months'     => bulan_list(),
-            'categories' => Payment::CATEGORIES,
+            'categories' => PaymentCategory::names(true),
+            'category_meta' => PaymentCategory::meta(),
         ]]);
     }
 
@@ -64,7 +67,8 @@ final class PaymentController extends Controller
             'student'    => null,
             'payment'    => $payment,
             'months'     => bulan_list(),
-            'categories' => Payment::CATEGORIES,
+            'categories' => PaymentCategory::names(true),
+            'category_meta' => PaymentCategory::meta(),
         ]]);
     }
 
@@ -79,6 +83,7 @@ final class PaymentController extends Controller
             'rev'     => SyncState::revision(['payments']),
             'payment' => $payment,
             'today'   => date('Y-m-d'),
+            'category_meta' => PaymentCategory::meta(),
         ]]);
     }
 

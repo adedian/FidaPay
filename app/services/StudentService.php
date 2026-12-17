@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Core\Auth;
 use App\Models\AuditLog;
+use App\Models\PaymentCategory;
 use App\Models\Student;
+use App\Models\StudentFee;
 use App\Models\SyncState;
 use PDOException;
 
@@ -60,7 +63,22 @@ final class StudentService
             'pages'   => $pages,
             'filters' => $f,
             'classes' => self::classOptions(),
+            'fee_categories' => self::feeCategories(),
         ];
+    }
+
+    /** Kategori aktif untuk isian tarif di form santri & kolom tarif: [{code, name, type, default_amount, presets[]}]. */
+    public static function feeCategories(): array
+    {
+        $meta = PaymentCategory::meta();
+        $out  = [];
+        foreach (PaymentCategory::active() as $code => $c) {
+            $out[] = [
+                'code' => $code, 'name' => $c['name'], 'type' => $c['type'],
+                'default_amount' => $c['default_amount'], 'presets' => $meta[$code]['presets'] ?? [],
+            ];
+        }
+        return $out;
     }
 
     /** Kelas yang sudah dipakai + saran bawaan, untuk datalist/filter. */
@@ -89,8 +107,9 @@ final class StudentService
             try {
                 $id = Database::transaction(function () use ($d, $code): int {
                     $id = Student::insert(array_merge($d, ['student_code' => $code, 'status' => 'aktif']));
+                    $feeNotes = self::applyFees($id, $d['fees'], []);
                     SyncState::bump('students');
-                    AuditLog::record('Menambahkan santri', 'Santri', $code, "{$d['name']} — {$d['jenjang']} {$d['kelas']}");
+                    AuditLog::record('Menambahkan santri', 'Santri', $code, "{$d['name']} — {$d['jenjang']} {$d['kelas']}" . ($feeNotes ? ' — ' . implode('; ', $feeNotes) : ''));
                     return $id;
                 });
                 return ['ok' => true, 'student' => Student::find($id)];
@@ -126,6 +145,7 @@ final class StudentService
         try {
             Database::transaction(function () use ($id, $d, $old, $changes): void {
                 Student::update($id, $d);
+                $changes = array_merge($changes, self::applyFees($id, $d['fees'], $old['fees'] ?? []));
                 SyncState::bump('students');
                 if ($changes !== []) {
                     AuditLog::record('Mengubah santri', 'Santri', $old['code'], $old['name'] . ': ' . implode('; ', $changes));
@@ -278,6 +298,8 @@ final class StudentService
             $e['dawis_blok'] = 'Dawis/Blok maksimal 100 karakter.';
         }
 
+        $fees = self::cleanFees($in['fees'] ?? null, $e);
+
         $status = $existing['status'] ?? 'aktif';
         if ($existing !== null && isset($in['status'])) {
             if (!in_array($in['status'], ['aktif', 'nonaktif'], true)) {
@@ -301,7 +323,77 @@ final class StudentService
             'kelas'        => $kelas,
             'dawis_blok'   => $dawis === '' ? null : $dawis,
             'status'       => $status,
+            'fees'         => $fees,
         ], $e];
+    }
+
+    /**
+     * Tarif tagihan dari form: {kode: {amount, description}}. Hanya kategori aktif yang diproses; kategori yang tidak dikirim
+     * dibiarkan apa adanya. amount kosong/0 = hapus tarif (null).
+     * @return array<string,array{amount:?int,description:?string}>
+     */
+    public static function cleanFees(mixed $raw, array &$errors): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach (PaymentCategory::active() as $code => $cat) {
+            if (!isset($raw[$code])) {
+                continue;
+            }
+            $row = is_array($raw[$code]) ? $raw[$code] : ['amount' => $raw[$code]];
+            $key = 'fee_' . $code;
+
+            $amountRaw = $row['amount'] ?? '';
+            $amount = null;
+            if ($amountRaw !== '' && $amountRaw !== null && $amountRaw !== 0 && $amountRaw !== '0') {
+                $amount = SavingsService::parseAmount(is_int($amountRaw) ? $amountRaw : (string) $amountRaw);
+                if ($amount === null || $amount < 1) {
+                    $errors[$key] = 'Tarif ' . $cat['name'] . ' harus berupa angka lebih dari 0.';
+                    continue;
+                }
+                if ($amount > SavingsService::MAX_AMOUNT) {
+                    $errors[$key] = 'Tarif ' . $cat['name'] . ' melebihi batas Rp ' . number_format(SavingsService::MAX_AMOUNT, 0, ',', '.') . '.';
+                    continue;
+                }
+            }
+
+            $desc = $cat['type'] === 'spp' ? '' : self::squish((string) ($row['description'] ?? ''));
+            if (mb_strlen($desc) > 150) {
+                $errors[$key] = 'Jenis/nama ' . $cat['name'] . ' maksimal 150 karakter.';
+                continue;
+            }
+            $out[$code] = ['amount' => $amount, 'description' => ($amount !== null && $desc !== '') ? $desc : null];
+        }
+        return $out;
+    }
+
+    /**
+     * Simpan tarif (di dalam transaksi pemanggil). @return string[] ringkasan perubahan untuk audit log
+     * @param array<string,array{amount:?int,description:?string}> $fees
+     * @param array<string,array{amount:int,description:?string}> $old
+     */
+    public static function applyFees(int $studentId, array $fees, array $old): array
+    {
+        $notes  = [];
+        $userId = Auth::id();
+        foreach ($fees as $code => $f) {
+            $label  = 'Tarif ' . PaymentCategory::name($code);
+            $before = $old[$code]['amount'] ?? null;
+            if ($f['amount'] === null) {
+                if ($before !== null) {
+                    StudentFee::remove($studentId, $code);
+                    $notes[] = $label . ': ' . rupiah($before) . ' → -';
+                }
+                continue;
+            }
+            if ($before !== $f['amount'] || ($old[$code]['description'] ?? null) !== $f['description']) {
+                StudentFee::upsert($studentId, $code, $f['amount'], $f['description'], $userId);
+                $notes[] = $label . ': ' . ($before === null ? '-' : rupiah($before)) . ' → ' . rupiah($f['amount']) . ($f['description'] ? ' (' . $f['description'] . ')' : '');
+            }
+        }
+        return $notes;
     }
 
     /** Ringkasan perubahan untuk audit log. */

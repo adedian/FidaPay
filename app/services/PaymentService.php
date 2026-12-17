@@ -6,6 +6,8 @@ namespace App\Services;
 use App\Core\Database;
 use App\Models\AuditLog;
 use App\Models\Payment;
+use App\Models\PaymentCategory;
+use App\Models\StudentFee;
 use App\Models\Student;
 use App\Models\SyncState;
 use DateTimeImmutable;
@@ -342,7 +344,7 @@ final class PaymentService
 
         return [
             'q'          => mb_substr(trim((string) preg_replace('/\s+/u', ' ', $str('q'))), 0, 100),
-            'category'   => isset(Payment::CATEGORIES[$str('category')]) ? $str('category') : '',
+            'category'   => PaymentCategory::exists($str('category')) ? $str('category') : '',
             'status'     => isset(Payment::STATUSES[$str('status')]) ? $str('status') : '',
             'from'       => $from,
             'to'         => $to,
@@ -384,6 +386,7 @@ final class PaymentService
     {
         $items = Payment::studentItems($studentId);
         return [
+            'fees'    => StudentFee::forStudents([$studentId])[$studentId] ?? [],
             'items'   => $items,
             'arrears' => array_values(array_filter($items, static fn (array $i): bool => $i['sisa'] > 0)),
         ];
@@ -428,7 +431,8 @@ final class PaymentService
             }
             $pre = 'Komponen #' . ($n + 1) . ': ';
             $cat = (string) ($r['category'] ?? '');
-            if (!isset(Payment::CATEGORIES[$cat])) {
+            $def = PaymentCategory::find($cat);
+            if ($def === null) {
                 $errors['items.' . $n] = $pre . 'kategori pembayaran tidak valid.';
                 continue;
             }
@@ -441,9 +445,14 @@ final class PaymentService
                     continue;
                 }
             }
+            if ($id === null && !$def['is_active']) { // komponen baru hanya untuk kategori aktif; yang lama tetap boleh diubah
+                $errors['items.' . $n] = $pre . 'kategori "' . $def['name'] . '" sudah dinonaktifkan di Master Data.';
+                continue;
+            }
+            $type = $def['type'];
 
             $month = $year = null;
-            if ($cat !== 'lainnya') {
+            if ($type !== 'lainnya') {
                 $m = $r['period_month'] ?? null;
                 $y = $r['period_year'] ?? null;
                 if (!is_numeric($m) || (int) $m < 1 || (int) $m > 12 || (string) (int) $m !== (string) $m) {
@@ -459,10 +468,10 @@ final class PaymentService
             }
 
             $desc = self::squish($r['description'] ?? '');
-            if ($cat === 'spp') {
+            if ($type === 'spp') {
                 $desc = '';
             } elseif ($desc === '') {
-                $errors['items.' . $n] = $pre . ($cat === 'antar_jemput' ? 'jenis/keterangan antar jemput wajib diisi.' : 'nama/jenis pembayaran wajib diisi.');
+                $errors['items.' . $n] = $pre . ($type === 'antar_jemput' ? 'jenis/keterangan ' . mb_strtolower($def['name']) . ' wajib diisi.' : 'nama/jenis pembayaran wajib diisi.');
                 continue;
             } elseif (mb_strlen($desc) > 150) {
                 $errors['items.' . $n] = $pre . 'nama/jenis maksimal 150 karakter.';
@@ -502,7 +511,7 @@ final class PaymentService
             $key = Payment::dupKey($cat, $studentId, $month, $year, $desc);
             if ($key !== null) {
                 if (isset($seen[$key])) {
-                    $errors['items.' . $n] = $pre . Payment::CATEGORIES[$cat] . ' "' . Payment::detailLabel($cat, $month, $year, $desc) . '" muncul dua kali dalam satu transaksi.';
+                    $errors['items.' . $n] = $pre . $def['name'] . ' "' . Payment::detailLabel($cat, $month, $year, $desc) . '" muncul dua kali dalam satu transaksi.';
                     continue;
                 }
                 $seen[$key] = true;
@@ -526,7 +535,7 @@ final class PaymentService
         }
         $dup = Payment::findDuplicate($key, $exceptItemId);
         if ($dup !== null) {
-            $msg = Payment::CATEGORIES[$it['category']] . ' "' . Payment::detailLabel($it['category'], $it['period_month'], $it['period_year'], $it['description'])
+            $msg = PaymentCategory::name($it['category']) . ' "' . Payment::detailLabel($it['category'], $it['period_month'], $it['period_year'], $it['description'])
                  . '" untuk santri ini sudah tercatat pada transaksi ' . $dup['payment_code'] . '. Gunakan transaksi tersebut untuk mencatat cicilan.';
             throw new PaymentRuleException(['items.' . $n => 'Komponen #' . ($n + 1) . ': ' . $msg], $msg);
         }
@@ -545,7 +554,7 @@ final class PaymentService
         $m = isset($r['period_month']) ? (int) $r['period_month'] : null;
         $y = isset($r['period_year']) ? (int) $r['period_year'] : null;
         $detail = Payment::detailLabel((string) $r['category'], $m ?: null, $y ?: null, $r['description'] ?? null);
-        return trim((Payment::CATEGORIES[$r['category']] ?? '') . ' ' . $detail);
+        return trim(PaymentCategory::name((string) $r['category']) . ' ' . $detail);
     }
 
     private static function summarize(array $items): string

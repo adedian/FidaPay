@@ -6,6 +6,7 @@ use App\Controllers\AuditController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\HomeController;
+use App\Controllers\MasterDataController;
 use App\Controllers\PaymentController;
 use App\Controllers\PrintController;
 use App\Controllers\PromotionController;
@@ -43,6 +44,19 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Pengaturan (Super Admin)
     $router->get('/pengaturan', [SettingsController::class, 'index'], ['can:settings.manage']);
     $router->put('/api/settings', [SettingsController::class, 'update'], ['can:settings.manage']);
+
+    // Master Data (Super Admin): tarif santri, kategori pembayaran, jenis/nama item
+    $router->get('/master-data', [MasterDataController::class, 'index'], ['can:master.manage']);
+    $router->get('/api/master/fees', [MasterDataController::class, 'fees'], ['can:master.manage']);
+    $router->put('/api/master/fees', [MasterDataController::class, 'saveFees'], ['can:master.manage']);
+    $router->post('/api/master/fees/apply', [MasterDataController::class, 'applyFees'], ['can:master.manage']);
+    $router->post('/api/master/categories', [MasterDataController::class, 'storeCategory'], ['can:master.manage']);
+    $router->put('/api/master/categories/{id:int}', [MasterDataController::class, 'updateCategory'], ['can:master.manage']);
+    $router->put('/api/master/categories/{id:int}/status', [MasterDataController::class, 'categoryStatus'], ['can:master.manage']);
+    $router->delete('/api/master/categories/{id:int}', [MasterDataController::class, 'destroyCategory'], ['can:master.manage']);
+    $router->post('/api/master/presets', [MasterDataController::class, 'storePreset'], ['can:master.manage']);
+    $router->put('/api/master/presets/{id:int}', [MasterDataController::class, 'updatePreset'], ['can:master.manage']);
+    $router->delete('/api/master/presets/{id:int}', [MasterDataController::class, 'destroyPreset'], ['can:master.manage']);
 
     // Pengguna (Super Admin)
     $router->get('/pengguna', [UserController::class, 'index'], ['can:users.manage']);

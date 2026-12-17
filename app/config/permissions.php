@@ -26,6 +26,7 @@ return [
     'audit.view'      => $admin,
     'promotions.manage' => $admin,
     'alumni.view'     => $all,
+    'master.manage'   => $super, // Master Data: tarif santri, kategori pembayaran, jenis item
     'users.manage'    => $super,
     'settings.manage' => $super,
 ];

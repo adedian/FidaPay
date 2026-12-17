@@ -232,6 +232,7 @@
     });
     if (input.value) { input.value = App.formatMoney(App.parseMoney(input.value)); }
   }
+  App.bindMoney = bindMoney; // untuk input nominal yang dibuat dinamis oleh halaman
 
   /* ---------- Label dinamis (mis. Mutasi -> Keterangan Masuk/Keluar) ---------- */
   function bindLabel(select) {

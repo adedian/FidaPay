@@ -20,7 +20,8 @@
     q: raw.filters.q, jenjang: raw.filters.jenjang, kelas: raw.filters.kelas, status: raw.filters.status,
     sort: raw.filters.sort, dir: raw.filters.dir, page: raw.filters.page, per_page: raw.filters.per_page
   };
-  var data = raw, classes = raw.classes, lastIds = null, ctrl = null, seq = 0, bulk = null;
+  var data = raw, classes = raw.classes, feeCats = raw.fee_categories || [], lastIds = null, ctrl = null, seq = 0, bulk = null;
+  var feeCells = {};
 
   /* ---------- Filter ---------- */
   var fq = $('#f-q'), fj = $('#f-jenjang'), fk = $('#f-kelas'), fs = $('#f-status');
@@ -77,6 +78,7 @@
       el('span', 'badge badge-outline', s.jenjang, kc); kc.appendChild(document.createTextNode(' ')); el('span', 'cell-main', s.kelas, kc);
       el('td', 'num tabular', s.no_urut == null ? '–' : String(s.no_urut), tr);
       el('td', s.dawis_blok ? null : 'muted', s.dawis_blok || '–', tr);
+      feeLines(el('td', 'fee-lines', null, tr), s);
       el('td', 'num amt', App.rupiah(s.saldo), tr);
       var st = el('td', null, null, tr);
       el('span', 'badge ' + (s.status === 'aktif' ? 'badge-success' : 'badge-muted'), s.status === 'aktif' ? 'Aktif' : 'Nonaktif', st);
@@ -94,6 +96,19 @@
     });
     lastIds = ids;
     if (bulk) { bulk.afterRender(); }
+  }
+
+  /** Tarif per kategori, satu baris per kategori yang sudah diatur ("SPP 150.000"). */
+  function feeLines(td, s) {
+    var n = 0;
+    feeCats.forEach(function (c) {
+      var f = s.fees && s.fees[c.code]; if (!f) { return; }
+      var line = el('div', 'fee-line', null, td); n++;
+      el('span', 'fee-line-cat', c.name, line);
+      el('span', 'fee-line-amt tabular', App.formatMoney(f.amount), line);
+      if (f.description) { line.title = f.description; }
+    });
+    if (!n) { td.classList.add('muted'); td.textContent = '–'; }
   }
 
   function renderPager() {
@@ -114,7 +129,7 @@
       b.href = App.url('print/rekap?' + p.toString());
     }
   }
-  function render() { classes = data.classes; fillKelasFilter(); renderRows(); renderPager(); updatePrintLink(); }
+  function render() { classes = data.classes; feeCats = data.fee_categories || feeCats; fillKelasFilter(); renderRows(); renderPager(); updatePrintLink(); }
 
   /* ---------- Muat data ---------- */
   function load(opts) {
@@ -172,14 +187,36 @@
       $('#sd-nis').value = s.nis || ''; $('#sd-urut').value = s.no_urut == null ? '' : s.no_urut; $('#sd-dawis').value = s.dawis_blok || ''; $('#sd-status').value = s.status;
     } else if (state.jenjang) { $('#sd-jenjang').value = state.jenjang; if (state.kelas) { $('#sd-kelas').value = state.kelas; } }
     fillKelasList();
+    renderFeeFields(s);
     dlg.showModal();
     $('#sd-name').focus();
+  }
+
+  /** Isian tarif per kategori aktif (dibangun ulang tiap dialog dibuka agar mengikuti Master Data). */
+  function renderFeeFields(s) {
+    var box = $('#sd-fees'), grid = $('#sd-fee-grid'); grid.textContent = ''; feeCells = {};
+    box.hidden = feeCats.length === 0;
+    feeCats.forEach(function (c) {
+      var f = el('div', 'field', null, grid); f.setAttribute('data-field', 'fee_' + c.code);
+      var id = 'sd-fee-' + c.code;
+      var lab = el('label', 'label', c.name + ' (per tagihan)', f); lab.htmlFor = id;
+      var cell = App.Fees.cell(f, c, { id: id, label: 'Tarif ' + c.name });
+      cell.set(s && s.fees ? s.fees[c.code] : null);
+      feeCells[c.code] = cell;
+      el('span', 'field-error', null, f).id = 'err-fee_' + c.code;
+    });
+  }
+  function collectFees() {
+    var out = {};
+    Object.keys(feeCells).forEach(function (code) { out[code] = feeCells[code].get(); });
+    return out;
   }
 
   function submitForm(e) {
     e.preventDefault(); clearErrors();
     var btn = $('#sd-save');
     var body = {}; new FormData(form).forEach(function (v, k) { body[k] = v; });
+    body.fees = collectFees();
     App.setLoading(btn, true, 'Menyimpan...');
     var req = editing ? App.api('api/students/' + editing.id, { method: 'PUT', data: body }) : App.api('api/students', { method: 'POST', data: body });
     req.then(function (res) {

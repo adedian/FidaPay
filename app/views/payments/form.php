@@ -23,6 +23,7 @@ $moneyFields = static function (string $p): void { ?>
     <div class="field" data-field="amount_due">
         <label class="label" for="<?= $p ?>-due">Nominal Tagihan <span class="req" aria-hidden="true">*</span></label>
         <div class="input-group"><span class="affix" aria-hidden="true">Rp</span><input class="input input--money" id="<?= $p ?>-due" data-k="amount_due" data-money placeholder="0"></div>
+        <span class="hint" data-k-feehint hidden></span>
         <span class="field-error"></span>
     </div>
     <div class="field" data-field="amount_paid">
@@ -125,12 +126,13 @@ $notesField = static function (string $p): void { ?>
             <div class="field" data-field="category">
                 <span class="label" id="cat-label">Kategori Pembayaran</span>
                 <div class="pay-cats" id="cat-tiles" role="radiogroup" aria-labelledby="cat-label">
-                    <?php $catIcons = ['spp' => 'graduation-cap', 'antar_jemput' => 'car', 'lainnya' => 'package'];
-                    $catHints = ['spp' => 'Tagihan bulanan', 'antar_jemput' => 'Layanan transport', 'lainnya' => 'Seragam, buku, dll.'];
-                    foreach ($initial['categories'] as $k => $label): ?>
-                        <button type="button" class="pay-cat" data-cat="<?= e($k) ?>" role="radio" aria-checked="false">
-                            <span class="pay-cat-ico"><?= icon($catIcons[$k] ?? 'receipt') ?></span>
-                            <span class="pay-cat-txt"><b><?= e($label) ?></b><small><?= e($catHints[$k] ?? '') ?></small></span>
+                    <?php // Kategori & bentuk isiannya dikelola Super Admin di Master Data; ikon mengikuti bentuk isian
+                    $typeIcons = ['spp' => 'graduation-cap', 'antar_jemput' => 'car', 'lainnya' => 'package'];
+                    foreach ($initial['categories'] as $k => $label):
+                        $cm = $initial['category_meta'][$k] ?? ['type' => 'lainnya', 'hint' => '']; ?>
+                        <button type="button" class="pay-cat" data-cat="<?= e($k) ?>" data-ft="<?= e($cm['type']) ?>" role="radio" aria-checked="false">
+                            <span class="pay-cat-ico"><?= icon($typeIcons[$cm['type']] ?? 'receipt') ?></span>
+                            <span class="pay-cat-txt"><b><?= e($label) ?></b><small><?= e((string) $cm['hint']) ?></small></span>
                         </button>
                     <?php endforeach; ?>
                 </div>
@@ -157,9 +159,9 @@ $notesField = static function (string $p): void { ?>
                 <div class="pay-panel" data-pay-panel="antar_jemput" hidden>
                     <div class="form-grid-3">
                         <div class="field span-3" data-field="description">
-                            <label class="label" for="aj-desc">Jenis / Keterangan Antar Jemput <span class="req" aria-hidden="true">*</span></label>
+                            <label class="label" for="aj-desc">Jenis / Keterangan <span data-cat-name>Antar Jemput</span> <span class="req" aria-hidden="true">*</span></label>
                             <input class="input" id="aj-desc" data-k="description" maxlength="150" list="aj-desc-list" placeholder="Contoh: Antar-Jemput, Jemput saja, Rute Barat">
-                            <datalist id="aj-desc-list"><option value="Antar-Jemput"><option value="Antar saja"><option value="Jemput saja"></datalist>
+                            <datalist id="aj-desc-list"></datalist>
                             <span class="field-error"></span>
                         </div>
                         <?php $periodFields('aj'); ?>
@@ -174,7 +176,7 @@ $notesField = static function (string $p): void { ?>
                         <div class="field span-3" data-field="description">
                             <label class="label" for="ln-desc">Nama / Jenis Pembayaran <span class="req" aria-hidden="true">*</span></label>
                             <input class="input" id="ln-desc" data-k="description" maxlength="150" list="ln-desc-list" placeholder="Contoh: Biaya kegiatan">
-                            <datalist id="ln-desc-list"><option value="Biaya kegiatan"><option value="Biaya perlengkapan"><option value="Biaya pendaftaran"><option value="Biaya administrasi"><option value="Biaya lainnya"></datalist>
+                            <datalist id="ln-desc-list"></datalist>
                             <span class="field-error"></span>
                         </div>
                         <?php $moneyFields('ln'); ?>

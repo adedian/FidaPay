@@ -882,3 +882,124 @@
   .pay-summary-row b { font-size: 1.15rem; }
   .pay-step-no { width: 26px; height: 26px; }
 }
+
+
+/* ============================================================
+   Master Data & tarif santri
+   ============================================================ */
+
+/* warna kategori buatan sendiri mengikuti BENTUK ISIAN-nya (spp / antar_jemput / lainnya) */
+.pay-cat[data-ft="spp"] { --cat: var(--cat-spp); --cat-soft: var(--cat-spp-soft); }
+.pay-cat[data-ft="antar_jemput"] { --cat: var(--cat-aj); --cat-soft: var(--cat-aj-soft); }
+.pay-cat[data-ft="lainnya"] { --cat: var(--cat-ln); --cat-soft: var(--cat-ln-soft); }
+.pay-cats:has(> .pay-cat:nth-child(4)) { grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+
+/* tarif per santri pada dialog Data Santri */
+.fee-box { margin: var(--space-5) 0 0; padding: var(--space-4); border: 1px solid var(--sage-200); border-radius: var(--radius); background: var(--sage-50); min-width: 0; }
+.fee-box legend { padding: 0 var(--space-2); font-weight: 700; color: var(--green-900); }
+.fee-box > .hint { margin: 0 0 var(--space-3); }
+.fee-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.fee-grid .field { min-width: 0; }
+.fee-cell { display: grid; gap: var(--space-2); min-width: 0; }
+.fee-cell .input-group { min-width: 0; }
+.input--fee { min-width: 0; width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.input--fee-desc { min-width: 0; width: 100%; font-size: var(--text-sm); }
+@media (max-width: 640px) { .fee-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* kolom "Tarif Tagihan" di tabel Data Santri */
+.fee-lines { min-width: 9rem; }
+.fee-line { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); line-height: 1.6; }
+.fee-line-cat { color: var(--muted); }
+.fee-line-amt { font-weight: 600; }
+
+/* ---- Halaman Master Data ---- */
+.tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-5); border-bottom: 1px solid var(--line-strong); }
+.tab {
+  position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4);
+  background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--muted); font: inherit; font-weight: 600; font-size: var(--text-base); cursor: pointer;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.tab .icon { width: 1.1rem; height: 1.1rem; }
+.tab:hover { color: var(--green-900); background: var(--sage-50); }
+.tab:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.tab.is-active, .tab[aria-selected="true"] { color: var(--green-900); border-bottom-color: var(--emerald-700); }
+.tab-panel[hidden] { display: none; }
+.tab-panel { animation: tab-in var(--dur) var(--ease) both; }
+@keyframes tab-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tab-panel { animation: none; } }
+@media (max-width: 640px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; padding: 0 var(--space-3); }
+}
+
+.master-bar { margin-bottom: var(--space-4); align-items: flex-start; }
+.master-bar-text { margin: 0 0 var(--space-4); max-width: 46rem; }
+.master-bar .master-bar-text { margin: 0; }
+
+.btn-danger-ghost { color: var(--danger-700); }
+.btn-danger-ghost:hover { background: var(--danger-50); color: var(--danger-700); }
+tr.is-muted td { color: var(--muted); }
+tr.is-muted .cell-main { color: var(--text-2); }
+
+/* grid tarif santri */
+.fee-bulk { margin-bottom: var(--space-4); }
+.fee-bulk > summary {
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); cursor: pointer; list-style: none;
+  border-radius: var(--radius-lg);
+}
+.fee-bulk > summary::-webkit-details-marker { display: none; }
+.fee-bulk > summary:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.fee-bulk > summary > .icon:first-child { flex: none; width: 1.4rem; height: 1.4rem; color: var(--emerald-700); }
+.fee-bulk > summary > span { display: grid; min-width: 0; flex: 1; line-height: 1.35; }
+.fee-bulk > summary small { color: var(--muted); font-size: var(--text-sm); }
+.fee-bulk-chev { flex: none; transition: transform var(--dur) var(--ease); color: var(--muted); }
+.fee-bulk[open] .fee-bulk-chev { transform: rotate(180deg); }
+.fee-bulk[open] > summary { border-bottom: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.fee-bulk form { padding: var(--space-5); }
+.fee-bulk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fee-bulk-grid .span-2 { grid-column: span 2; }
+.fee-bulk-foot { display: flex; justify-content: flex-end; margin-top: var(--space-5); }
+.fee-radio { display: grid; gap: var(--space-2); }
+.fee-radio label { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-base); cursor: pointer; }
+.fee-radio input { margin-top: .2rem; accent-color: var(--emerald-700); }
+@media (max-width: 860px) { .fee-bulk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .fee-bulk-grid { grid-template-columns: minmax(0, 1fr); } .fee-bulk-grid .span-2 { grid-column: auto; } }
+
+.fee-table th.fee-col { min-width: 13rem; }
+.fee-table td.fee-td { vertical-align: top; min-width: 13rem; }
+.fee-table tbody tr.is-dirty { background: var(--warning-50); }
+.fee-table tbody tr.is-dirty td:first-child { box-shadow: inset 3px 0 0 var(--gold-500); }
+.fee-table .input--fee, .fee-table .input--fee-desc { height: 38px; }
+@media (max-width: 760px) {
+  .fee-table td.fee-td { min-width: 0; }
+  .fee-table td.fee-td::before { margin-bottom: var(--space-1); }
+}
+.fee-note { margin-top: var(--space-3); max-width: 52rem; }
+
+.fee-savebar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-5); background: var(--beige-50); border-top: 1px solid var(--gold-400); box-shadow: 0 -6px 16px rgba(20, 40, 28, .08);
+  font-weight: 600; color: var(--warning-700);
+}
+.fee-savebar[hidden] { display: none; }
+.fee-savebar-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+@media (max-width: 560px) { .fee-savebar { padding: var(--space-3); } .fee-savebar-actions { width: 100%; } .fee-savebar-actions .btn { flex: 1; } }
+
+/* kartu pintasan "Data Lainnya" */
+.master-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--space-4); }
+.master-card {
+  display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--text); text-decoration: none;
+  transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.master-card:hover { transform: translateY(-2px); border-color: var(--sage-300); box-shadow: 0 8px 18px rgba(20, 40, 28, .08); color: var(--text); }
+.master-card:focus-visible { outline: 0; box-shadow: var(--focus-ring); border-color: var(--emerald-700); }
+.master-card-ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--sage-100); color: var(--green-800); }
+.master-card-ico .icon { width: 1.35rem; height: 1.35rem; }
+.master-card-txt { display: grid; min-width: 0; flex: 1; line-height: 1.35; }
+.master-card-txt small { color: var(--muted); font-size: var(--text-sm); }
+.master-card-go { flex: none; color: var(--muted); }
+.fee-cell .affix { flex: none; white-space: nowrap; }
+.toolbar .field-md { flex: 0 1 16rem; min-width: 12rem; }

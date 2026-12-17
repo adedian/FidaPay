@@ -18,6 +18,8 @@
   var raw;
   try { raw = JSON.parse($('#pay-form-data').textContent); } catch (e) { return; }
   var Pay = App.Pay, MONTHS = raw.months, MAX_AMOUNT = 1000000000;
+  var META = raw.category_meta || {};
+  Pay.setCategories(META);
   var edit = raw.mode === 'edit';
 
   var form = $('#pay-form');
@@ -26,12 +28,13 @@
     notes: $('#f-notes'), category: $('#f-category')
   };
   var composer = $('#composer'), panels = $$('[data-pay-panel]');
-  var student = null, snapshot = { items: [], arrears: [] };
+  var student = null, snapshot = { items: [], arrears: [], fees: {} };
   var items = [], uidSeq = 0, editingUid = null, currentCat = '', submitting = false, combo = null;
   var ownIds = {}; // id komponen milik transaksi ini (mode ubah): dikelola lokal, bukan dianggap duplikat dari server
 
   /* ---------- Util ---------- */
-  function panel(cat) { return $('[data-pay-panel="' + cat + '"]'); }
+  /** Panel isian mengikuti BENTUK ISIAN kategori (spp / antar_jemput / lainnya), bukan kodenya: kategori buatan memakai panel yang sama. */
+  function panel(cat) { return $('[data-pay-panel="' + Pay.typeOf(cat) + '"]'); }
   function inp(p, k) { return $('[data-k="' + k + '"]', p); }
   function fieldOf(node) { return node ? node.closest('.field') : null; }
   function setFieldError(node, msg) {
@@ -54,16 +57,16 @@
     $$('#items-body tr.is-error').forEach(function (x) { x.classList.remove('is-error'); });
     $('#form-error').hidden = true;
   }
-  function itemLabel(it) { return Pay.CATEGORIES[it.category] + ' ' + Pay.detailLabel(it, MONTHS); }
+  function itemLabel(it) { return (Pay.catName(it.category) + ' ' + Pay.detailLabel(it, MONTHS)).trim(); }
   function sum(key) { return items.reduce(function (a, i) { return a + (Number(i[key]) || 0); }, 0); }
 
   /* ---------- Santri ---------- */
   function loadSnapshot() {
-    if (!student) { snapshot = { items: [], arrears: [] }; renderArrears(); return Promise.resolve(); }
+    if (!student) { snapshot = { items: [], arrears: [], fees: {} }; renderArrears(); return Promise.resolve(); }
     var sid = student.id;
     return App.api('api/payments/student/' + sid).then(function (r) {
       if (!student || student.id !== sid) { return; }
-      snapshot = r.data; renderArrears();
+      snapshot = r.data; renderArrears(); refreshPrefill();
     }).catch(function () { /* tanpa snapshot: server tetap menolak duplikat */ });
   }
   function renderArrears() {
@@ -85,10 +88,10 @@
   function selectStudent(s) {
     student = s;
     f.nis.value = s.nis || s.code || ''; f.kelas.value = s.jenjang + ' ' + s.kelas;
-    clearFieldError(f.student); updateHead(); loadSnapshot();
+    clearFieldError(f.student); updateHead(); refreshPrefill(); loadSnapshot();
   }
   function unselectStudent() {
-    student = null; f.nis.value = ''; f.kelas.value = ''; updateHead(); loadSnapshot();
+    student = null; f.nis.value = ''; f.kelas.value = ''; updateHead(); refreshPrefill(); loadSnapshot();
   }
   if (!edit) {
     combo = App.Combobox(f.student, {
@@ -105,7 +108,7 @@
   function updateHead() {
     var h = $('#composer-head'); h.textContent = '';
     if (!currentCat) { return; }
-    el('span', 'badge badge-outline cat-' + currentCat, Pay.CATEGORIES[currentCat], h);
+    el('span', 'badge badge-outline cat-' + Pay.typeOf(currentCat), Pay.catName(currentCat), h);
     el('span', 'pay-composer-who', student ? student.name + ' — ' + student.jenjang + ' ' + student.kelas : 'Pilih santri terlebih dahulu', h);
     if (!student) { h.classList.add('is-warn'); } else { h.classList.remove('is-warn'); }
   }
@@ -126,6 +129,7 @@
       defaultPeriod(p);
       clearPanelErrors(p);
       var hint = $('[data-k-hint]', p); if (hint) { hint.hidden = true; hint.textContent = ''; }
+      p.removeAttribute('data-auto'); setFeeHint(p, '');
       $$('[data-pay-all],[data-pay-none]', p).forEach(function (b) { b.hidden = false; });
       calc(p);
     });
@@ -137,23 +141,25 @@
       b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
       b.disabled = f.category.disabled && !on;
     });
-    composer.setAttribute('data-cat', currentCat);
+    composer.setAttribute('data-cat', currentCat ? Pay.typeOf(currentCat) : '');
   }
 
   function showPanel(cat) {
     currentCat = cat;
     composer.hidden = !cat;
+    var type = cat ? Pay.typeOf(cat) : '';
     panels.forEach(function (p) {
-      var on = p.getAttribute('data-pay-panel') === cat;
+      var on = p.getAttribute('data-pay-panel') === type;
       p.hidden = !on;
       $$('[data-k], button', p).forEach(function (n) { n.disabled = !on; });
-      if (on) { p.classList.remove('swap'); void p.offsetWidth; p.classList.add('swap'); }
+      if (on) { p.classList.remove('swap'); void p.offsetWidth; p.classList.add('swap'); fillPanelMeta(p, cat); }
     });
     updateHead(); syncTiles();
   }
 
   function setCategory(cat, focus) {
     resetPanels(); showPanel(cat);
+    if (cat && editingUid === null) { applyPrefill(cat); }
     if (cat && focus !== false) { var first = $('[data-k]:not([readonly])', panel(cat)); if (first) { first.focus(); } }
   }
 
@@ -163,7 +169,7 @@
     function txt(k) { var n = inp(p, k); return n ? n.value.trim().replace(/\s+/g, ' ') : ''; }
     v.period_month = inp(p, 'period_month') ? parseInt(inp(p, 'period_month').value, 10) || null : null;
     v.period_year = inp(p, 'period_year') ? parseInt(inp(p, 'period_year').value, 10) || null : null;
-    v.description = cat === 'spp' ? '' : txt('description');
+    v.description = Pay.typeOf(cat) === 'spp' ? '' : txt('description');
     v.notes = txt('notes');
     v.amount_due = num('amount_due'); v.amount_paid = num('amount_paid');
     return v;
@@ -181,19 +187,69 @@
 
   function composerDirty() {
     if (!currentCat || editingUid !== null) { return false; }
-    var v = values(currentCat);
-    return v.amount_due > 0 || v.amount_paid > 0 || v.description !== '' || v.notes !== '';
+    var v = values(currentCat), p = panel(currentCat);
+    // Nominal/jenis yang terisi otomatis dari tarif santri bukan isian pengguna: tidak dianggap "belum ditambahkan".
+    var auto = !!p && p.getAttribute('data-auto') === '1', typed = v.description !== '';
+    if (auto) { var fee = feeFor(currentCat); if (fee && fee.description && norm(fee.description) === norm(v.description)) { typed = false; } }
+    return (!auto && v.amount_due > 0) || v.amount_paid > 0 || typed || v.notes !== '';
   }
+
+  /* ---------- Nominal otomatis: tarif santri -> nominal baku jenis -> nominal baku kategori ---------- */
+  function norm(v) { return String(v || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function feeFor(cat) {
+    return (student && student.fees && student.fees[cat]) || (snapshot.fees && snapshot.fees[cat]) || null;
+  }
+  /** @return {amount, desc?, src:'tarif'|'baku'}|null */
+  function suggest(cat, desc) {
+    var d = norm(desc), fee = feeFor(cat), meta = META[cat] || {}, presets = meta.presets || [];
+    var fd = fee ? norm(fee.description) : '';
+    if (fee && fee.amount > 0 && fd && (!d || fd === d)) { return { amount: fee.amount, desc: fee.description, src: 'tarif' }; }
+    var pre = null;
+    if (d) { presets.forEach(function (x) { if (!pre && x.amount && norm(x.name) === d) { pre = x; } }); }
+    if (pre) { return { amount: pre.amount, src: 'baku' }; }
+    if (fee && fee.amount > 0 && !fd) { return { amount: fee.amount, src: 'tarif' }; }
+    if (meta.default_amount) { return { amount: meta.default_amount, src: 'baku' }; }
+    return null;
+  }
+  function setFeeHint(p, text) { var h = $('[data-k-feehint]', p); if (h) { h.textContent = text; h.hidden = !text; } }
+
+  /** Isi saran jenis/nama (datalist) dan nama kategori pada panel yang sedang tampil. */
+  function fillPanelMeta(p, cat) {
+    $$('[data-cat-name]', p).forEach(function (n) { n.textContent = Pay.catName(cat); });
+    var d = inp(p, 'description'), dl = d && d.getAttribute('list') ? document.getElementById(d.getAttribute('list')) : null;
+    if (dl) { dl.textContent = ''; ((META[cat] || {}).presets || []).forEach(function (x) { el('option', null, null, dl).value = x.name; }); }
+  }
+
+  /** Terapkan saran ke panel bila nominal masih kosong / masih hasil otomatis (ketikan pengguna tidak pernah ditimpa). */
+  function fillSuggestion(p, cat, fillDesc) {
+    var due = inp(p, 'amount_due'), d = inp(p, 'description');
+    if (due.value !== '' && p.getAttribute('data-auto') !== '1') { return; }
+    var sg = suggest(cat, d ? d.value : '');
+    if (!sg) {
+      if (p.getAttribute('data-auto') === '1') { due.value = ''; p.removeAttribute('data-auto'); setFeeHint(p, ''); calc(p); }
+      return;
+    }
+    if (fillDesc && d && d.value === '' && sg.desc) { d.value = sg.desc; }
+    due.value = App.formatMoney(sg.amount); p.setAttribute('data-auto', '1'); calc(p);
+    setFeeHint(p, sg.src === 'tarif' ? 'Terisi dari tarif ' + (student ? student.name : 'santri') + ' (' + App.rupiah(sg.amount) + '). Dapat diubah.' : 'Terisi dari nominal baku Master Data (' + App.rupiah(sg.amount) + '). Dapat diubah.');
+  }
+  function applyPrefill(cat) { var p = panel(cat); if (p) { fillSuggestion(p, cat, true); } }
+  /** Santri dipilih / tarif selesai dimuat setelah kategori dipilih: segarkan saran. */
+  function refreshPrefill() {
+    if (!currentCat || editingUid !== null) { return; }
+    var p = panel(currentCat); if (p) { fillSuggestion(p, currentCat, true); }
+  }
+  function onDescChange(p) { if (currentCat && editingUid === null) { fillSuggestion(p, currentCat, false); } }
 
   /* ---------- Validasi komponen ---------- */
   function validateItem(v, locked) {
-    var e = {}, p = panel(v.category);
-    if (v.category !== 'lainnya') {
+    var e = {}, p = panel(v.category), type = Pay.typeOf(v.category);
+    if (type !== 'lainnya') {
       if (!v.period_month) { e.period_month = 'Bulan wajib dipilih.'; }
       if (!v.period_year) { e.period_year = 'Tahun wajib dipilih.'; }
     }
-    if (v.category !== 'spp') {
-      if (!v.description) { e.description = v.category === 'antar_jemput' ? 'Jenis/keterangan antar jemput wajib diisi.' : 'Nama/jenis pembayaran wajib diisi.'; }
+    if (type !== 'spp') {
+      if (!v.description) { e.description = type === 'antar_jemput' ? 'Jenis/keterangan ' + Pay.catName(v.category).toLowerCase() + ' wajib diisi.' : 'Nama/jenis pembayaran wajib diisi.'; }
       else if (v.description.length > 150) { e.description = 'Maksimal 150 karakter.'; }
     }
     if (v.notes.length > 255) { e.notes = 'Maksimal 255 karakter.'; }
@@ -211,7 +267,7 @@
         if (!hit) {
           snapshot.items.forEach(function (s) {
             if (hit || ownIds[s.id] || (cur && cur.id === s.id)) { return; }
-            if (Pay.dupKey(s) === key) { hit = Pay.CATEGORIES[s.category] + ' ini sudah tercatat pada transaksi ' + s.payment_code + '. Gunakan transaksi tersebut untuk mencatat cicilan.'; }
+            if (Pay.dupKey(s) === key) { hit = Pay.catName(s.category) + ' ini sudah tercatat pada transaksi ' + s.payment_code + '. Gunakan transaksi tersebut untuk mencatat cicilan.'; }
           });
         }
         if (hit) { e.period_month = hit; }
@@ -236,7 +292,7 @@
     $('#items-empty').hidden = has; $('#items-wrap').hidden = !has; $('#pay-summary').hidden = !has;
     $('#items-hint').textContent = has ? items.length + ' komponen. Seluruhnya disimpan bersama dalam satu transaksi.' : 'Belum ada komponen. Seluruh komponen disimpan bersama dalam satu transaksi.';
     items.forEach(function (it, idx) {
-      var tr = el('tr', 'row-cat row-' + it.category + (it.fresh ? ' is-new' : ''), null, body); it.fresh = false; tr.dataset.uid = String(it.uid); tr.dataset.index = String(idx);
+      var tr = el('tr', 'row-cat row-' + Pay.typeOf(it.category) + (it.fresh ? ' is-new' : ''), null, body); it.fresh = false; tr.dataset.uid = String(it.uid); tr.dataset.index = String(idx);
       var c = el('td', null, null, tr); c.appendChild(Pay.catBadge(it.category)); if (it.id) { el('span', 'cell-sub', ' tersimpan', c); }
       var d = el('td', 'cell-desc', Pay.detailLabel(it, MONTHS), tr);
       if (it.notes) { el('div', 'cell-sub', it.notes, d); }
@@ -434,8 +490,10 @@
   panels.forEach(function (p) {
     var due = inp(p, 'amount_due'), paid = inp(p, 'amount_paid');
     function upd() { calc(p); }
-    due.addEventListener('input', function () { clearFieldError(due); clearFieldError(paid); upd(); });
+    due.addEventListener('input', function () { clearFieldError(due); clearFieldError(paid); p.removeAttribute('data-auto'); setFeeHint(p, ''); upd(); });
     paid.addEventListener('input', function () { clearFieldError(paid); upd(); });
+    var dsc = inp(p, 'description');
+    if (dsc) { ['input', 'change'].forEach(function (ev) { dsc.addEventListener(ev, function () { onDescChange(p); }); }); }
     $$('[data-k]', p).forEach(function (n) {
       if (n === due || n === paid) { return; }
       n.addEventListener('input', function () { clearFieldError(n); });

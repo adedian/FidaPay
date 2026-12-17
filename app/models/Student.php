@@ -54,6 +54,10 @@ final class Student
             $sql[] = 's.kelas = ?';
             $p[]   = $f['kelas'];
         }
+        if (!empty($f['missing_fee'])) { // santri yang belum punya tarif untuk kategori ini (Master Data)
+            $sql[] = 'NOT EXISTS (SELECT 1 FROM student_fees sf WHERE sf.student_id = s.id AND sf.category_code = ?)';
+            $p[]   = (string) $f['missing_fee'];
+        }
         if (!empty($f['status']) && $f['status'] !== 'semua') {
             $sql[] = 's.status = ?';
             $p[]   = $f['status'];
@@ -79,7 +83,7 @@ final class Student
               LIMIT ? OFFSET ?",
             array_merge($params, [$perPage, max(0, ($page - 1) * $perPage)])
         );
-        return ['items' => array_map([self::class, 'present'], $rows), 'total' => $total];
+        return ['items' => StudentFee::attach(array_map([self::class, 'present'], $rows)), 'total' => $total];
     }
 
     /** Pencarian ringan untuk pilihan santri (form transaksi, filter). */
@@ -93,7 +97,7 @@ final class Student
               ORDER BY s.name ASC, s.id ASC LIMIT ?",
             array_merge($params, [$limit])
         );
-        return array_map([self::class, 'present'], $rows);
+        return StudentFee::attach(array_map([self::class, 'present'], $rows));
     }
 
     public static function find(int $id): ?array
@@ -104,7 +108,7 @@ final class Student
               WHERE s.id = ? AND s.deleted_at IS NULL LIMIT 1',
             [$id]
         );
-        return $row ? self::present($row) : null;
+        return $row ? StudentFee::attach([self::present($row)])[0] : null;
     }
 
     /** Santri untuk cetak massal: urut jenjang, kelas (alami), no. urut (kosong terakhir), nama. */
@@ -196,6 +200,7 @@ final class Student
             'graduation_academic_year' => $r['graduation_academic_year'] ?? null,
             'saldo'      => (int) $r['saldo'],
             'transaksi'  => (int) $r['transaksi'],
+            'fees'       => [],
             'label'      => $r['name'] . ' — ' . $r['kelas'] . ' — ' . $r['jenjang'],
         ];
     }

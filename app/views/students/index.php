@@ -50,6 +50,7 @@ $this->endSection(); ?>
                 <th data-sort="kelas">Jenjang / Kelas</th>
                 <th data-sort="urut" class="num">No. Urut</th>
                 <th>Dawis / Blok</th>
+                <th>Tarif Tagihan</th>
                 <th data-sort="saldo" class="num">Saldo</th>
                 <th>Status</th>
                 <?php if ($manage): ?><th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th><?php endif; ?>
@@ -122,6 +123,11 @@ $this->endSection(); ?>
                     <span class="field-error" id="err-status"></span>
                 </div>
             </div>
+            <fieldset class="fee-box" id="sd-fees" hidden>
+                <legend>Tarif Tagihan</legend>
+                <p class="hint">Nominal tagihan santri ini per kategori. Terisi otomatis di form Pembayaran (tetap bisa diubah per transaksi). Kosongkan bila tidak ada.</p>
+                <div class="fee-grid" id="sd-fee-grid"></div>
+            </fieldset>
         </div>
         <div class="modal-foot">
             <button type="button" class="btn btn-secondary" id="sd-cancel">Batal</button>
@@ -135,5 +141,6 @@ $this->endSection(); ?>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
 <script src="<?= e(asset('js/bulk.js')) ?>" defer></script>
+<script src="<?= e(asset('js/fees-ui.js')) ?>" defer></script>
 <script src="<?= e(asset('js/students.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

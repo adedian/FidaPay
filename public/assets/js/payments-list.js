@@ -16,6 +16,7 @@
   var raw;
   try { raw = JSON.parse($('#pay-list-data').textContent); } catch (e) { return; }
   var canEdit = !!raw.can_edit, canDelete = !!raw.can_delete, TODAY = raw.today, Pay = App.Pay;
+  Pay.setCategories(raw.category_meta);
 
   var F = raw.filters;
   var state = {
