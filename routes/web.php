@@ -49,7 +49,7 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Pengaturan (Super Admin)
     $router->get('/pengaturan', [SettingsController::class, 'index'], ['can:settings.manage']);
     $router->put('/api/settings', [SettingsController::class, 'update'], ['can:settings.manage']);
-    $router->put('/api/settings/features/{feature}', [SettingsController::class, 'feature'], ['can:settings.manage']); // ON/OFF fitur global (mis. Menu Tabungan)
+    $router->put('/api/settings/features/{feature}', [SettingsController::class, 'feature'], ['can:features.manage']); // ON/OFF fitur global (mis. Menu Tabungan)
 
     // Master Data (Super Admin): tarif santri, kategori pembayaran, jenis/nama item
     $router->get('/master-data', [MasterDataController::class, 'index'], ['can:master.manage']);

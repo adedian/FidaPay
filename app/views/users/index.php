@@ -76,7 +76,7 @@ $this->section('actions'); ?>
                     <label class="label" for="ud-role">Peran <span class="req" aria-hidden="true">*</span></label>
                     <select class="select" id="ud-role" name="role" required>
                         <option value="">Pilih peran</option>
-                        <?php foreach ($initial['roles'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
+                        <?php foreach ($initial['assignable'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
                     </select>
                     <span class="hint" id="ud-role-hint"></span>
                     <span class="field-error" id="err-role"></span>

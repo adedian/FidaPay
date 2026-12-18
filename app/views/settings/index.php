@@ -47,10 +47,13 @@ $this->set('lead', 'Identitas lembaga dan pengaturan fitur yang berlaku untuk se
     </div>
     <div class="card-body stack">
         <label class="switch" for="feat-tabungan">
-            <input type="checkbox" role="switch" id="feat-tabungan" data-feature="tabungan" <?= $initial['features']['tabungan'] ? 'checked' : '' ?> aria-describedby="feat-hint">
+            <input type="checkbox" role="switch" id="feat-tabungan" data-feature="tabungan" <?= $initial['features']['tabungan'] ? 'checked' : '' ?> <?= $initial['can_features'] ? '' : 'disabled' ?> aria-describedby="feat-hint">
             <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-            <span class="switch-text"><b id="feat-state"><?= $initial['features']['tabungan'] ? 'Aktif' : 'Nonaktif' ?></b><small>Berlaku langsung untuk Super Admin dan semua akun lain</small></span>
+            <span class="switch-text"><b id="feat-state"><?= $initial['features']['tabungan'] ? 'Aktif' : 'Nonaktif' ?></b><small>Berlaku langsung untuk semua akun</small></span>
         </label>
+        <?php if (!$initial['can_features']): ?>
+        <div class="alert alert-info" role="status"><?= icon('info') ?><div>Saklar ini hanya dapat diubah oleh <b>Super Admin</b>. Peran Anda (<?= e(\App\Core\Auth::roleLabel()) ?>) hanya dapat melihat statusnya.</div></div>
+        <?php endif; ?>
         <ul class="feat-list" id="feat-hint">
             <li><b>Aktif</b> — menu Tabungan beserta submenu Tambah Tabungan, Riwayat Tabungan, dan Tabungan Alumni tampil dan dapat dibuka sesuai hak akses masing-masing akun.</li>
             <li><b>Nonaktif</b> — seluruh menu Tabungan disembunyikan dan halamannya ditolak walau alamatnya dibuka manual. Data tabungan <u>tidak dihapus</u>; kembali utuh saat diaktifkan lagi.</li>

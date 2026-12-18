@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `username`      VARCHAR(50)  NOT NULL,
   `email`         VARCHAR(150) NULL,
   `password`      VARCHAR(255) NOT NULL COMMENT 'password_hash()',
-  `role`          ENUM('super_admin','admin','operator') NOT NULL DEFAULT 'operator',
+  `role`          ENUM('super_admin','super_admin2','admin','operator') NOT NULL DEFAULT 'operator',
   `status`        ENUM('aktif','nonaktif') NOT NULL DEFAULT 'aktif',
   `last_login_at` DATETIME NULL,
   `created_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -465,13 +465,13 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 010
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 011
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 

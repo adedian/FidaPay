@@ -10,9 +10,13 @@ final class Auth
 {
     private const ROLE_LABELS = [
         'super_admin' => 'Super Admin',
+        'super_admin2' => 'Super Admin 2',
         'admin'       => 'Admin',
         'operator'    => 'Operator',
     ];
+
+    /** Izin yang TIDAK dimiliki Super Admin 2. */
+    private const SUPER_ADMIN_ONLY = ['features.manage'];
 
     private static ?array $user = null;
     private static bool $loaded = false;
@@ -69,6 +73,12 @@ final class Auth
         return self::user()['role'] ?? null;
     }
 
+    /** Super Admin atau Super Admin 2. */
+    public static function isSuper(): bool
+    {
+        return in_array(self::role(), ['super_admin', 'super_admin2'], true);
+    }
+
     public static function roleLabel(?string $role = null): string
     {
         return self::ROLE_LABELS[$role ?? (string) self::role()] ?? '-';
@@ -82,6 +92,10 @@ final class Auth
         }
         if ($role === 'super_admin') {
             return true;
+        }
+        if ($role === 'super_admin2') {
+            // sama persis dengan Super Admin, kecuali izin yang khusus Super Admin (mis. saklar Menu Tabungan)
+            return !in_array($permission, self::SUPER_ADMIN_ONLY, true);
         }
         $map = (array) Config::get('permissions', []);
         return in_array($role, $map[$permission] ?? [], true);

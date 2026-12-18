@@ -14,7 +14,7 @@ final class SettingsController extends Controller
     /** GET /pengaturan */
     public function index(Request $request): Response
     {
-        return $this->view('settings/index', ['initial' => SettingsService::current()]);
+        return $this->view('settings/index', ['initial' => SettingsService::current() + ['can_features' => \App\Core\Auth::can('features.manage')]]);
     }
 
     /** PUT /api/settings */

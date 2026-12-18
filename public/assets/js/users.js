@@ -22,7 +22,8 @@
   var fq = $('#f-q'), fr = $('#f-role'), fs = $('#f-status');
 
   var ROLE_HINT = {
-    super_admin: 'Akses penuh, termasuk pengguna & pengaturan.',
+    super_admin: 'Akses penuh, termasuk pengguna, pengaturan, dan saklar Menu Tabungan.',
+    super_admin2: 'Sama seperti Super Admin, tetapi tidak dapat menyalakan/mematikan Menu Tabungan dan tidak dapat mengelola akun Super Admin.',
     admin: 'Ubah/hapus transaksi, kelola santri, ekspor laporan, audit log.',
     operator: 'Mencatat & melihat tabungan, santri, laporan (tanpa ekspor).'
   };
@@ -70,6 +71,7 @@
       el('td', 'nowrap tabular' + (u.last_login_at ? '' : ' muted'), fmtLogin(u.last_login_at), tr);
       el('td', null, null, tr).appendChild(el('span', 'badge ' + (u.status === 'aktif' ? 'badge-success' : 'badge-muted'), u.status === 'aktif' ? 'Aktif' : 'Nonaktif'));
       var ac = el('td', 'col-actions', null, tr);
+      if (raw.protect_super && u.role === 'super_admin') { el('span', 'muted', 'Hanya Super Admin', ac); return; }
       iconBtn(ac, 'pencil', 'Ubah ' + u.name, function () { openForm(u); }, 'Ubah');
       iconBtn(ac, 'lock', 'Atur ulang kata sandi ' + u.name, function () { openPassword(u); }, 'Kata sandi');
       if (!self) {

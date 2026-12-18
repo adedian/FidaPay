@@ -18,7 +18,7 @@ use PDOException;
 final class UserService
 {
     public const PER_PAGE = [10, 25, 50];
-    public const ROLES    = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'operator' => 'Operator'];
+    public const ROLES    = ['super_admin' => 'Super Admin', 'super_admin2' => 'Super Admin 2', 'admin' => 'Admin', 'operator' => 'Operator'];
     public const PASSWORD_MIN = 8;
 
     public static function filtersFromQuery(array $q): array
@@ -54,13 +54,26 @@ final class UserService
             'filters' => $f,
             'roles'   => self::ROLES,
             'me'      => Auth::id(),
+            'assignable'  => self::assignableRoles(),
+            'protect_super' => Auth::role() !== 'super_admin',
         ];
     }
+
+    /** Peran yang boleh diberikan pelaku: Super Admin 2 tidak boleh membuat/mengangkat Super Admin (mencegah lolos dari batasannya). */
+    public static function assignableRoles(): array
+    {
+        return Auth::role() === 'super_admin' ? self::ROLES : array_diff_key(self::ROLES, ['super_admin' => 1]);
+    }
+
+    private const SUPER_ONLY_MSG = 'Akun Super Admin hanya dapat dikelola oleh Super Admin.';
 
     /** @return array{ok:bool, errors?:array<string,string>, user?:array} */
     public static function create(array $in, array $actor): array
     {
         [$d, $errors] = self::clean($in, null);
+        if (($d['role'] ?? '') === 'super_admin' && Auth::role() !== 'super_admin') {
+            $errors['role'] = self::SUPER_ONLY_MSG;
+        }
         $pw = self::checkPassword($in, 'password', $errors, $d['username']);
         if ($errors) {
             return ['ok' => false, 'errors' => $errors];
@@ -89,8 +102,11 @@ final class UserService
             return ['ok' => false, 'notfound' => true];
         }
         [$d, $errors] = self::clean($in, $old);
+        if (Auth::role() !== 'super_admin' && ($old['role'] === 'super_admin' || $d['role'] === 'super_admin')) {
+            $errors['role'] = self::SUPER_ONLY_MSG;
+        }
         if ($errors) {
-            return ['ok' => false, 'errors' => $errors];
+            return ['ok' => false, 'errors' => $errors, 'message' => $errors['role'] ?? null];
         }
         if ($id === (int) $actor['id'] && $d['role'] !== $old['role']) {
             return ['ok' => false, 'errors' => ['role' => 'Anda tidak dapat mengubah peran akun Anda sendiri.']];
@@ -136,6 +152,9 @@ final class UserService
         if ($old === null) {
             return ['ok' => false, 'notfound' => true];
         }
+        if ($old['role'] === 'super_admin' && Auth::role() !== 'super_admin') {
+            return ['ok' => false, 'message' => self::SUPER_ONLY_MSG];
+        }
         if ($status === 'nonaktif' && $id === (int) $actor['id']) {
             return ['ok' => false, 'message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.'];
         }
@@ -173,6 +192,9 @@ final class UserService
             return ['ok' => false, 'notfound' => true];
         }
         $errors = [];
+        if ($old['role'] === 'super_admin' && Auth::role() !== 'super_admin') {
+            return ['ok' => false, 'errors' => ['password' => self::SUPER_ONLY_MSG]];
+        }
         $pw = self::checkPassword($in, 'password', $errors, $old['username']);
         if ($errors) {
             return ['ok' => false, 'errors' => $errors];
