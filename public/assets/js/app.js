@@ -120,6 +120,22 @@
     });
     list.hidden = !(o.details && o.details.length);
 
+    // Pilihan tambahan (kotak centang) — o.checkbox = {label, checked}; hasilnya dibaca lewat o.checkbox.value setelah dialog ditutup.
+    var optBox = $('#confirm-option', dlg);
+    if (!optBox) {
+      optBox = document.createElement('label'); optBox.id = 'confirm-option'; optBox.className = 'tm-opt'; optBox.hidden = true;
+      var cb = document.createElement('input'); cb.type = 'checkbox'; optBox.appendChild(cb);
+      optBox.appendChild(document.createElement('span'));
+      $('.modal-body', dlg).appendChild(optBox);
+    }
+    var optInput = $('input', optBox);
+    if (o.checkbox) {
+      $('span', optBox).textContent = o.checkbox.label || '';
+      optInput.checked = o.checkbox.checked !== false; o.checkbox.value = optInput.checked;
+      optInput.onchange = function () { o.checkbox.value = optInput.checked; };
+      optBox.hidden = false;
+    } else { optBox.hidden = true; optInput.onchange = null; }
+
     var danger = o.tone === 'danger';
     var ok = $('#confirm-ok', dlg), cancel = $('#confirm-cancel', dlg), ic = $('#confirm-icon', dlg);
     ok.textContent = o.confirmText || 'Ya, lanjutkan';
@@ -316,6 +332,12 @@
         document.body.setAttribute('data-feature-tabungan', isOn ? '1' : '0');
         if (App.initNavGroups) { App.initNavGroups(); }
         if (silent === true) { return; } // halaman yang memicu perubahan sudah menampilkan notifikasinya sendiri
+        var onDash = !!document.getElementById('dash-data');   // dashboard menyusun komponennya menurut pengaturan Tabungan
+        if (onDash && wasOn !== isOn) {
+          App.toast(isOn ? 'success' : 'warning', isOn ? 'Menu Tabungan diaktifkan. Dashboard disesuaikan…' : 'Menu Tabungan dinonaktifkan. Dashboard disesuaikan…');
+          setTimeout(function () { location.reload(); }, 1100);
+          return;
+        }
         if (wasOn && !isOn) {
           var p = location.pathname.replace(App.baseUrl, '');
           if (/^\/(tabungan|print\/rekap)(\/|$)/.test(p)) {

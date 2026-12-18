@@ -48,6 +48,26 @@ final class MasterDataController extends Controller
         return $this->success($r, $r['dry_run'] ? '' : 'Tarif diterapkan ke ' . $r['changed'] . ' santri.');
     }
 
+    /** PUT /api/master/tariffs  {rows:[{kind, id, amount}], sync_students, dry_run} — Tarif Massal jenis Antar Jemput & Lain-lain */
+    public function saveTariffs(Request $request): Response
+    {
+        $dry = !empty($request->post('dry_run'));
+        $r = MasterDataService::saveTariffs(
+            $request->post('rows'),
+            filter_var($request->post('sync_students', false), FILTER_VALIDATE_BOOLEAN),
+            $dry,
+            $this->actor()
+        );
+        if (!$r['ok']) {
+            return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', 422, $r['errors'] ?? []);
+        }
+        if ($dry) {
+            return $this->success($r);
+        }
+        $msg = $r['changed'] > 0 ? 'Tarif ' . $r['changed'] . ' jenis berhasil disimpan. Berlaku untuk tagihan baru; tagihan lama tidak berubah.' : 'Tidak ada perubahan tarif.';
+        return $this->success($this->snapshot() + ['changed' => $r['changed'], 'students' => $r['students']], $msg);
+    }
+
     /* ---------- Kategori ---------- */
 
     public function storeCategory(Request $request): Response
@@ -174,7 +194,8 @@ final class MasterDataController extends Controller
         if (!empty($r['notfound'])) {
             return $this->error($notFound, 404);
         }
-        return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', 422, $r['errors'] ?? []);
+        // 409 = data masih dipakai transaksi/riwayat: klien menawarkan "Nonaktifkan" sebagai gantinya
+        return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', !empty($r['in_use']) ? 409 : 422, $r['errors'] ?? []);
     }
 
     private function actor(): array

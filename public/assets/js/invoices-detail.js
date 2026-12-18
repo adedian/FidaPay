@@ -56,7 +56,15 @@
       else { el('span', 'badge badge-success', 'Berhasil', s); }
     });
   }
-  function render() { renderHead(); renderHistory(); }
+  // Navigasi Detail: Geser Kiri/Kanan pada riwayat; Tambah = catat pembayaran baru untuk tagihan ini (hanya bila masih ada sisa).
+  var nav = App.DetailNav.attach($('#hist-card'), {
+    scroller: $('#hist-wrap'), label: 'Riwayat pembayaran tagihan (dapat digeser)', addLabel: 'Tambah Pembayaran', addAria: 'Tambah pembayaran untuk tagihan ini',
+    addHref: App.url('pembayaran/tambah') + '?student_id=' + inv.student_id + '&item=' + inv.id
+  });
+  function render() {
+    renderHead(); renderHistory();
+    if (nav) { nav.setAdd(canPay && inv.sisa > 0 && inv.student_status !== 'nonaktif'); nav.refresh(); }
+  }
 
   var del = $('#act-delete');
   if (del) {

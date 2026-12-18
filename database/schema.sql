@@ -275,6 +275,7 @@ CREATE TABLE IF NOT EXISTS `payment_items` (
 CREATE TABLE IF NOT EXISTS `bank_accounts` (
   `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name`           VARCHAR(80)  NOT NULL COMMENT 'nama rekening / label yang dipilih di form (mis. BSI Operasional)',
+  `account_type`   ENUM('bank','kas') NOT NULL DEFAULT 'bank' COMMENT 'kas = uang tunai, bank = rekening bank (migrasi 010)',
   `bank_name`      VARCHAR(60)  NULL,
   `account_number` VARCHAR(40)  NULL,
   `account_holder` VARCHAR(100) NULL,
@@ -378,6 +379,7 @@ CREATE TABLE IF NOT EXISTS `payment_presets` (
   `category_code` VARCHAR(24)  NOT NULL,
   `name`          VARCHAR(150) NOT NULL,
   `amount`        BIGINT UNSIGNED NULL COMMENT 'nominal baku (opsional)',
+  `note`          VARCHAR(150) NULL COMMENT 'keterangan singkat (opsional)',
   `sort_order`    SMALLINT UNSIGNED NOT NULL DEFAULT 100,
   `is_active`     TINYINT(1) NOT NULL DEFAULT 1,
   `created_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -463,13 +465,13 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 008
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 010
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 

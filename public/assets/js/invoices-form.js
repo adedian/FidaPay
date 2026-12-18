@@ -107,7 +107,10 @@
     if (L.desc) {
       $('#l-desc').textContent = L.desc.label; $('#r-desc').hidden = !L.desc.required; f.desc.placeholder = L.desc.ph;
       var dl = $('#desc-list'); dl.textContent = '';
-      ((META[cat] && META[cat].presets) || []).forEach(function (p) { el('option', null, null, dl).value = p.name; });
+      ((META[cat] && META[cat].presets) || []).forEach(function (p) {
+        var o = el('option', null, null, dl); o.value = p.name;
+        if (p.amount) { o.label = p.name + ' — ' + App.rupiah(p.amount); }
+      });
     }
     // panel baru = isian bersih (nilai kategori sebelumnya tidak terbawa)
     var sec = $('#detail-section'); sec.classList.remove('swap'); void sec.offsetWidth; sec.classList.add('swap');
@@ -125,20 +128,25 @@
   function norm(v) { return String(v || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 
   /** Nominal otomatis: tarif santri -> nominal baku jenis -> nominal baku kategori. Hanya mengisi kolom yang masih kosong. */
-  function prefill() {
+  function prefill(typing) {
     if (!currentCat || edit) { return; }
     var fee = feeFor(currentCat), hint = $('#fee-hint');
-    if (fee && fee.description && !f.desc.value.trim() && typeOf(currentCat) !== 'spp') { f.desc.value = fee.description; }
+    if (!typing && fee && fee.description && !f.desc.value.trim() && typeOf(currentCat) !== 'spp') { f.desc.value = fee.description; }
     var amount = 0, from = '';
-    if (fee && fee.amount) { amount = fee.amount; from = 'tarif santri'; }
+    // Tarif khusus santri hanya dipakai bila jenisnya cocok dengan yang dipilih; jenis lain memakai tarif jenis itu dari Master Data.
+    var feeFits = fee && fee.amount && (typeOf(currentCat) === 'spp' || !fee.description || !f.desc.value.trim() || norm(fee.description) === norm(f.desc.value));
+    if (feeFits) { amount = fee.amount; from = 'tarif santri'; }
     if (!amount && f.desc.value.trim()) {
       var pr = ((META[currentCat] && META[currentCat].presets) || []).filter(function (p) { return norm(p.name) === norm(f.desc.value) && p.amount; })[0];
       if (pr) { amount = pr.amount; from = 'nominal baku jenis'; }
     }
     if (!amount && META[currentCat] && META[currentCat].default_amount) { amount = META[currentCat].default_amount; from = 'nominal baku kategori'; }
-    if (amount && (!App.parseMoney(f.amount.value) || f.amount.dataset.auto === '1')) {
+    var wasAuto = f.amount.dataset.auto === '1';
+    if (amount && (!App.parseMoney(f.amount.value) || wasAuto)) {
       f.amount.value = App.formatMoney(amount); f.amount.dataset.auto = '1';
       hint.textContent = 'Terisi otomatis dari ' + from + '. Dapat diubah.'; hint.hidden = false;
+    } else if (!amount && wasAuto) {   // jenis diganti ke yang belum bertarif: buang nominal otomatis lama agar tidak salah tagih
+      f.amount.value = ''; delete f.amount.dataset.auto; hint.hidden = true;
     }
   }
 
@@ -167,7 +175,7 @@
     box.hidden = false; return true;
   }
   [f.month, f.year].forEach(function (n) { n.addEventListener('change', checkDup); });
-  f.desc.addEventListener('input', function () { checkDup(); if (f.amount.dataset.auto === '1' || !App.parseMoney(f.amount.value)) { delete f.amount.dataset.auto; prefill(); } });
+  f.desc.addEventListener('input', function () { checkDup(); if (f.amount.dataset.auto === '1' || !App.parseMoney(f.amount.value)) { prefill(true); } });
   f.amount.addEventListener('input', function () { delete f.amount.dataset.auto; $('#fee-hint').hidden = true; });
   f.due.addEventListener('input', function () { dueTouched = true; });
   f.date.addEventListener('change', function () { if (!dueTouched && f.date.value) { f.due.value = addDays(f.date.value, 14); } });

@@ -80,6 +80,7 @@ final class MasterDataService
             $rows[] = $c + [
                 'type_label' => PaymentCategory::TYPES[$c['type']] ?? $c['type'],
                 'items'      => $u['items'],
+                'ever'       => $u['ever'],
                 'fees'       => $u['fees'],
                 'can_delete' => !$c['is_system'] && $u['ever'] === 0,
             ];
@@ -347,7 +348,7 @@ final class MasterDataService
         }
         $ever = (int) Database::fetchValue('SELECT COUNT(*) FROM payment_items WHERE category = ?', [$c['code']]);
         if ($ever > 0) {
-            return ['ok' => false, 'message' => 'Kategori ini sudah dipakai pada transaksi pembayaran, jadi tidak dapat dihapus. Nonaktifkan saja agar tidak muncul di transaksi baru.'];
+            return ['ok' => false, 'in_use' => true, 'message' => 'Kategori ini sudah dipakai pada ' . $ever . ' tagihan, jadi tidak dapat dihapus agar riwayat tetap utuh. Nonaktifkan saja agar tidak muncul di transaksi baru.'];
         }
         Database::transaction(static function () use ($id, $c): void {
             $fees = (int) Database::fetchValue('SELECT COUNT(*) FROM student_fees WHERE category_code = ?', [$c['code']]);
@@ -414,12 +415,19 @@ final class MasterDataService
         return ['ok' => true, 'preset' => PaymentPreset::find($id)];
     }
 
-    /** Preset hanyalah saran isian, jadi dihapus permanen; transaksi yang pernah memakainya tidak terpengaruh. */
+    /**
+     * Hapus jenis item. Jenis yang pernah dipakai tagihan (termasuk yang sudah dihapus) tidak dihapus permanen supaya riwayat tetap
+     * terbaca; cukup dinonaktifkan. Jenis yang hanya menjadi tarif santri boleh dihapus (nama di tarif itu tetap tersimpan sebagai teks).
+     */
     public static function deletePreset(int $id, array $actor): array
     {
         $p = PaymentPreset::find($id);
         if ($p === null) {
             return ['ok' => false, 'notfound' => true];
+        }
+        $u = PaymentPreset::usage()[$id] ?? ['items' => 0, 'ever' => 0, 'fees' => 0];
+        if ($u['ever'] > 0) {
+            return ['ok' => false, 'in_use' => true, 'message' => 'Jenis ini sudah dipakai pada ' . $u['ever'] . ' tagihan, jadi tidak dapat dihapus agar riwayat tetap utuh. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
         }
         Database::transaction(static function () use ($id, $p): void {
             PaymentPreset::delete($id);
@@ -427,6 +435,109 @@ final class MasterDataService
             AuditLog::record('Menghapus jenis item pembayaran', self::MODULE, $p['category_code'], PaymentCategory::name($p['category_code']) . ' — ' . $p['name']);
         });
         return ['ok' => true];
+    }
+
+    /* ---------- Tarif Massal (jenis Antar Jemput & Lain-lain) ---------- */
+
+    /**
+     * Simpan nominal tarif banyak jenis sekaligus (menu Master Data → Tarif Massal).
+     * Baris: {kind:'preset'|'category', id, amount}. Preset = tarif satu jenis; category = nominal dasar kategori (dipakai bila jenis tidak
+     * punya nominal). Hanya baris yang berubah ditulis. Tagihan & pembayaran lama TIDAK disentuh: tagihan menyimpan nominalnya sendiri
+     * (payment_items.amount_due); tarif baru hanya dipakai untuk tagihan yang dibuat sesudahnya.
+     * $syncStudents = ikut memperbarui tarif per-santri (student_fees) yang memakai jenis yang sama, supaya tidak menutupi tarif baru.
+     * @return array{ok:bool, message?:string, errors?:array<string,string>, changed?:int, students?:int, dry_run?:bool, details?:array}
+     */
+    public static function saveTariffs(mixed $rows, bool $syncStudents, bool $dry, array $actor): array
+    {
+        if (!is_array($rows) || $rows === []) {
+            return ['ok' => false, 'message' => 'Tidak ada tarif yang dikirim.'];
+        }
+        if (count($rows) > 300) {
+            return ['ok' => false, 'message' => 'Terlalu banyak baris sekaligus (maksimal 300).'];
+        }
+        $errors = [];
+        $plan   = []; // baris yang benar-benar berubah
+        $seen   = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $kind = (string) ($row['kind'] ?? '');
+            $id   = (int) ($row['id'] ?? 0);
+            $key  = $kind . '-' . $id;
+            if (isset($seen[$key]) || !in_array($kind, ['preset', 'category'], true) || $id < 1) {
+                continue;
+            }
+            $seen[$key] = true;
+
+            $old = $kind === 'preset' ? PaymentPreset::find($id) : PaymentCategory::findById($id);
+            if ($old === null) {
+                $errors[$key] = 'Data tarif tidak ditemukan (mungkin sudah dihapus pengguna lain). Muat ulang halaman.';
+                continue;
+            }
+            $cat = PaymentCategory::find($kind === 'preset' ? $old['category_code'] : $old['code']);
+            if ($cat === null || $cat['type'] === 'spp') {
+                $errors[$key] = 'Tarif massal hanya untuk kategori Antar Jemput dan Lain-lain.';
+                continue;
+            }
+            $tmp = [];
+            $amount = self::cleanOptionalAmount($row['amount'] ?? '', 'amount', 'Nominal tarif', $tmp);
+            if ($tmp) {
+                $errors[$key] = $tmp['amount'];
+                continue;
+            }
+            $current = $kind === 'preset' ? $old['amount'] : $old['default_amount'];
+            if ($amount === $current) {
+                continue;
+            }
+            $plan[] = ['kind' => $kind, 'id' => $id, 'old' => $old, 'cat' => $cat, 'from' => $current, 'to' => $amount];
+        }
+        if ($errors) {
+            return ['ok' => false, 'errors' => $errors, 'message' => 'Periksa kembali nominal tarif yang ditandai.'];
+        }
+        if ($plan === []) {
+            return ['ok' => true, 'dry_run' => $dry, 'changed' => 0, 'students' => 0, 'details' => []];
+        }
+
+        $run = static function () use ($plan, $syncStudents, $dry): array {
+            $students = 0;
+            $details  = [];
+            foreach ($plan as $it) {
+                $label = $it['kind'] === 'preset' ? $it['cat']['name'] . ' — ' . $it['old']['name'] : $it['cat']['name'] . ' (nominal dasar)';
+                $n = 0;
+                if ($syncStudents && $it['kind'] === 'preset' && $it['to'] !== null) {
+                    $cond = "f.category_code = ? AND f.description = ? AND f.amount <> ? AND s.deleted_at IS NULL AND s.status = 'aktif'";
+                    $par  = [$it['old']['category_code'], $it['old']['name'], $it['to']];
+                    $n = (int) Database::fetchValue("SELECT COUNT(*) FROM student_fees f JOIN students s ON s.id = f.student_id WHERE {$cond}", $par);
+                    if (!$dry && $n > 0) {
+                        Database::execute(
+                            "UPDATE student_fees f JOIN students s ON s.id = f.student_id SET f.amount = ?, f.updated_by = ? WHERE {$cond}",
+                            [$it['to'], Auth::id(), $it['old']['category_code'], $it['old']['name'], $it['to']]
+                        );
+                    }
+                }
+                $students += $n;
+                if (!$dry) {
+                    if ($it['kind'] === 'preset') {
+                        PaymentPreset::setAmount($it['id'], $it['to']);
+                    } else {
+                        Database::execute('UPDATE payment_categories SET default_amount = ? WHERE id = ?', [$it['to'], $it['id']]);
+                        PaymentCategory::flush();
+                    }
+                }
+                $details[] = ['label' => $label, 'from' => $it['from'], 'to' => $it['to'], 'students' => $n];
+            }
+            if (!$dry) {
+                SyncState::bump('master', 'students');
+                $parts = array_map(static fn (array $d): string => $d['label'] . ': ' . ($d['from'] ? rupiah($d['from']) : 'kosong') . ' → ' . ($d['to'] ? rupiah($d['to']) : 'kosong')
+                    . ($d['students'] ? ' (+' . $d['students'] . ' tarif santri)' : ''), $details);
+                AuditLog::record('Mengubah tarif massal', self::MODULE, null, count($details) . ' tarif — ' . implode('; ', $parts) . '. Tagihan lama tidak berubah.');
+            }
+            return ['changed' => count($details), 'students' => $students, 'details' => $details];
+        };
+
+        $result = $dry ? $run() : Database::transaction($run);
+        return ['ok' => true, 'dry_run' => $dry] + $result;
     }
 
     /* ---------- Jenjang ---------- */
@@ -520,10 +631,10 @@ final class MasterDataService
         }
         $u = Level::usage()[$l['code']] ?? ['students' => 0, 'tx' => 0, 'batches' => 0, 'next_from' => []];
         if ($u['students'] > 0 || $u['tx'] > 0 || $u['batches'] > 0) {
-            return ['ok' => false, 'message' => 'Jenjang ini sudah dipakai santri, tabungan, atau kenaikan kelas, jadi tidak dapat dihapus. Nonaktifkan saja agar tidak muncul untuk data baru.'];
+            return ['ok' => false, 'in_use' => true, 'message' => 'Jenjang ini sudah dipakai santri, tabungan, atau kenaikan kelas, jadi tidak dapat dihapus. Nonaktifkan saja agar tidak muncul untuk data baru.'];
         }
         if ($u['next_from']) {
-            return ['ok' => false, 'message' => 'Jenjang ini menjadi jenjang tujuan dari ' . implode(', ', $u['next_from']) . '. Ubah dulu aturan "setelah kelas terakhir" jenjang tersebut.'];
+            return ['ok' => false, 'in_use' => true, 'message' => 'Jenjang ini menjadi jenjang tujuan dari ' . implode(', ', $u['next_from']) . '. Ubah dulu aturan "setelah kelas terakhir" jenjang tersebut.'];
         }
         if (count(Level::all()) <= 1) {
             return ['ok' => false, 'message' => 'Jenjang terakhir tidak dapat dihapus.'];
@@ -672,7 +783,7 @@ final class MasterDataService
         }
         $n = (int) Database::fetchValue("SELECT COUNT(*) FROM students WHERE deleted_at IS NULL AND status <> 'alumni' AND jenjang = ? AND kelas = ?", [$c['jenjang'], $c['kelas']]);
         if ($n > 0) {
-            return ['ok' => false, 'message' => 'Kelas ini masih dipakai ' . $n . ' santri, jadi tidak dapat dihapus. Pindahkan santrinya dulu, atau nonaktifkan kelasnya.'];
+            return ['ok' => false, 'in_use' => true, 'message' => 'Kelas ini masih dipakai ' . $n . ' santri, jadi tidak dapat dihapus. Pindahkan santrinya dulu, atau nonaktifkan kelasnya.'];
         }
         Database::transaction(static function () use ($id, $c): void {
             ClassRoom::delete($id);
@@ -912,7 +1023,7 @@ final class MasterDataService
             return ['ok' => false, 'message' => 'Tahun ajaran aktif tidak dapat dihapus. Aktifkan tahun ajaran lain lebih dulu.'];
         }
         if ($u['batches'] + $u['history'] + $u['alumni'] > 0) {
-            return ['ok' => false, 'message' => 'Tahun ajaran ini sudah dipakai pada kenaikan kelas atau data alumni, jadi tidak dapat dihapus.'];
+            return ['ok' => false, 'in_use' => true, 'message' => 'Tahun ajaran ini sudah dipakai pada kenaikan kelas atau data alumni, jadi tidak dapat dihapus agar riwayat tetap utuh.'];
         }
         Database::transaction(static function () use ($id, $y): void {
             AcademicYear::delete($id);
@@ -993,8 +1104,12 @@ final class MasterDataService
         $amount = self::cleanOptionalAmount($in['amount'] ?? '', 'amount', 'Nominal baku', $e);
         $sort   = self::cleanSort($in['sort_order'] ?? '', $e);
         $active = !array_key_exists('is_active', $in) ? ($existing['is_active'] ?? true) : filter_var($in['is_active'], FILTER_VALIDATE_BOOLEAN);
+        $note   = array_key_exists('note', $in) ? self::squish((string) $in['note']) : (string) ($existing['note'] ?? '');
+        if (mb_strlen($note) > 150) {
+            $e['note'] = 'Keterangan maksimal 150 karakter.';
+        }
 
-        return [['category_code' => $code, 'name' => $name, 'amount' => $amount, 'sort_order' => $sort, 'is_active' => $active], $e];
+        return [['category_code' => $code, 'name' => $name, 'amount' => $amount, 'note' => $note === '' ? null : $note, 'sort_order' => $sort, 'is_active' => $active], $e];
     }
 
     private static function cleanOptionalAmount(mixed $raw, string $key, string $label, array &$e): ?int

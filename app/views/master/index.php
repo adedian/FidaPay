@@ -5,7 +5,7 @@
  */
 $this->set('title', 'Master Data');
 $this->set('heading', 'Master Data');
-$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, kelas, tahun ajaran, dan rekening sumber pembayaran. Hanya Super Admin yang dapat membuka halaman ini.');
+$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, kelas, tahun ajaran, dan sumber dana pembayaran (kas atau rekening bank). Hanya Super Admin yang dapat membuka halaman ini.');
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
@@ -13,12 +13,13 @@ $this->section('topbar'); ?>
 
 $tabs = [
     'tarif'    => ['Tarif Santri',        'wallet'],
+    'massal'   => ['Tarif Massal',        'layers'],
     'kategori' => ['Kategori Pembayaran', 'tag'],
     'jenis'    => ['Jenis & Nama Item',   'list'],
     'jenjang'  => ['Jenjang',             'graduation-cap'],
     'kelas'    => ['Kelas',               'users'],
     'tahun'    => ['Tahun Ajaran',        'calendar'],
-    'rekening' => ['Rekening',            'banknote'],
+    'rekening' => ['Kas & Rekening',      'banknote'],
     'lain'     => ['Data Lainnya',        'layers'],
 ];
 $links = [
@@ -41,7 +42,7 @@ $links = [
 <!-- ============ Tarif Santri ============ -->
 <section class="tab-panel" id="panel-tarif" role="tabpanel" aria-labelledby="tab-tarif" hidden>
     <details class="card fee-bulk" id="bulk-card">
-        <summary><?= icon('layers') ?><span><b>Atur tarif massal</b><small>Terapkan satu tarif ke semua santri aktif di jenjang/kelas tertentu sekaligus.</small></span><?= icon('chevron-down', 'fee-bulk-chev') ?></summary>
+        <summary><?= icon('users') ?><span><b>Terapkan tarif ke banyak santri</b><small>Isi satu tarif ke semua santri aktif di jenjang/kelas tertentu sekaligus. Nominal tiap jenis diatur di tab Tarif Massal.</small></span><?= icon('chevron-down', 'fee-bulk-chev') ?></summary>
         <form id="bulk-form" novalidate autocomplete="off">
             <div class="alert alert-danger" id="bulk-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
             <div class="form-grid fee-bulk-grid">
@@ -132,6 +133,49 @@ $links = [
         <div class="pagination" id="fee-pager"></div>
     </section>
     <p class="hint fee-note">Tarif hanya mengisi nominal otomatis pada transaksi <b>berikutnya</b>; tagihan yang sudah tercatat tidak berubah. Kolom kosong = santri belum punya tarif (nominal baku kategori dipakai bila ada).</p>
+</section>
+
+<!-- ============ Tarif Massal (jenis Antar Jemput & Lain-lain) ============ -->
+<section class="tab-panel" id="panel-massal" role="tabpanel" aria-labelledby="tab-massal" hidden>
+    <div class="cluster-between master-bar">
+        <p class="muted master-bar-text">Atur nominal tarif <b>seluruh jenis</b> Antar Jemput dan Lain-lain dari satu tempat. Ubah angkanya langsung, lalu tekan <b>Simpan Perubahan</b>. Tarif baru dipakai pada <b>tagihan yang dibuat sesudahnya</b>; tagihan dan pembayaran yang sudah tercatat tidak berubah.</p>
+        <button type="button" class="btn btn-secondary" id="tm-add"><?= icon('plus') ?>Tambah Jenis</button>
+    </div>
+    <div class="alert alert-danger" id="tm-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+
+    <?php foreach ([['antar_jemput', 'Tarif Antar Jemput', 'car', 'Setiap jenis layanan antar jemput beserta tarifnya.'], ['lainnya', 'Tarif Lain-lain', 'package', 'Biaya sekali bayar seperti kegiatan, perlengkapan, atau uang gedung.']] as [$tk, $tt, $ti, $td]): ?>
+    <section class="card card-flush tm-card" id="tm-<?= e($tk) ?>" aria-labelledby="tm-<?= e($tk) ?>-h">
+        <div class="card-head">
+            <div class="tm-head"><span class="tm-ico"><?= icon($ti) ?></span><div><h2 id="tm-<?= e($tk) ?>-h"><?= e($tt) ?></h2><div class="sub"><?= e($td) ?> <span class="tm-count" data-tm-count="<?= e($tk) ?>"></span></div></div></div>
+        </div>
+        <div class="table-wrap">
+            <table class="table table-stack tm-table">
+                <thead><tr>
+                    <th data-stack="title">Nama / Jenis</th>
+                    <th>Keterangan</th>
+                    <th class="num">Nominal Tarif</th>
+                    <th>Status</th>
+                    <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
+                </tr></thead>
+                <tbody data-tm-body="<?= e($tk) ?>"></tbody>
+            </table>
+        </div>
+        <div class="empty" data-tm-empty="<?= e($tk) ?>" hidden>
+            <div class="empty-icon"><?= icon($ti) ?></div>
+            <h3>Belum ada jenis</h3>
+            <p>Tambahkan jenis agar tarifnya dapat diatur di sini dan dipilih saat membuat tagihan.</p>
+        </div>
+    </section>
+    <?php endforeach; ?>
+
+    <div class="fee-savebar tm-savebar" id="tm-savebar" role="region" aria-label="Perubahan tarif massal" hidden>
+        <span id="tm-dirty-text"></span>
+        <span class="fee-savebar-actions">
+            <button type="button" class="btn btn-secondary" id="tm-discard">Batalkan</button>
+            <button type="button" class="btn btn-primary" id="tm-save"><?= icon('check') ?>Simpan Perubahan</button>
+        </span>
+    </div>
+    <p class="hint fee-note">Baris <b>Nominal dasar kategori</b> dipakai bila sebuah jenis belum punya nominal. Tarif khusus per santri (menu Tarif Santri) tetap diutamakan; saat menyimpan, Anda dapat memilih untuk ikut menyelaraskannya.</p>
 </section>
 
 <!-- ============ Kategori Pembayaran ============ -->
@@ -246,16 +290,17 @@ $links = [
 
 <!-- ============ Rekening ============ -->
 <section class="tab-panel" id="panel-rekening" role="tabpanel" aria-labelledby="tab-rekening" hidden>
-    <div class="alert alert-warning" id="ac-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel rekening belum tersedia di database ini. Jalankan migrasi <b>008_tagihan_pembayaran_rekening</b> terlebih dahulu.</div></div>
+    <div class="alert alert-warning" id="ac-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel rekening belum tersedia di database ini. Jalankan migrasi <b>008_tagihan_pembayaran_rekening</b> dan <b>010_tipe_kas_bank</b> terlebih dahulu.</div></div>
     <div class="cluster-between master-bar">
-        <p class="muted master-bar-text">Daftar rekening yang dipilih sebagai <b>Rekening Sumber</b> saat mencatat Pembayaran. Hanya informasi pencatatan: rekening di sini <b>tidak punya saldo</b>, tidak membuat mutasi bank, dan tidak terhubung ke Cashflow. Rekening yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
-        <button type="button" class="btn btn-primary" id="ac-add"><?= icon('plus') ?>Tambah Rekening</button>
+        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Saldo di Dashboard dihitung dari pembayaran yang diterima; tidak ada mutasi bank dan tidak terhubung ke Cashflow. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
+        <button type="button" class="btn btn-primary" id="ac-add"><?= icon('plus') ?>Tambah Kas / Rekening</button>
     </div>
     <section class="card card-flush" aria-label="Daftar rekening">
         <div class="table-wrap">
             <table class="table table-stack">
                 <thead><tr>
-                    <th data-stack="title">Nama Rekening</th>
+                    <th data-stack="title">Nama</th>
+                    <th>Tipe</th>
                     <th>Bank &amp; No. Rekening</th>
                     <th>Atas Nama</th>
                     <th class="num">Pembayaran</th>
@@ -377,7 +422,7 @@ $links = [
                     <span class="field-error" id="pd-err-name"></span>
                 </div>
                 <div class="field" data-field="amount">
-                    <label class="label" for="pd-amount">Nominal Baku</label>
+                    <label class="label" for="pd-amount">Nominal Baku / Tarif</label>
                     <div class="input-group"><span class="affix" aria-hidden="true">Rp</span><input class="input" id="pd-amount" name="amount" data-money placeholder="0"></div>
                     <span class="hint">Opsional. Mengisi tagihan otomatis saat dipilih.</span>
                     <span class="field-error" id="pd-err-amount"></span>
@@ -386,6 +431,11 @@ $links = [
                     <label class="label" for="pd-sort">Urutan Tampil</label>
                     <input class="input" id="pd-sort" name="sort_order" inputmode="numeric" maxlength="3" placeholder="otomatis">
                     <span class="field-error" id="pd-err-sort_order"></span>
+                </div>
+                <div class="field span-2" data-field="note">
+                    <label class="label" for="pd-note">Keterangan</label>
+                    <input class="input" id="pd-note" name="note" maxlength="150" placeholder="Opsional, mis. Rute dalam kota">
+                    <span class="field-error" id="pd-err-note"></span>
                 </div>
                 <div class="field span-2" data-field="is_active" id="pd-status-field" hidden>
                     <label class="label" for="pd-status">Status</label>
@@ -545,28 +595,33 @@ $links = [
     <form id="ac-form" novalidate autocomplete="off">
         <div class="modal-head">
             <span class="modal-icon" aria-hidden="true"><?= icon('banknote') ?></span>
-            <h2 id="acd-title">Tambah Rekening</h2>
+            <h2 id="acd-title">Tambah Kas / Rekening</h2>
         </div>
         <div class="modal-body">
             <div class="alert alert-danger" id="acd-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
             <div class="form-grid">
+                <div class="field span-2" data-field="type">
+                    <label class="label" for="acd-type">Tipe <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" id="acd-type" name="type"><option value="bank">Bank — rekening bank</option><option value="kas">Kas — uang tunai</option></select>
+                    <span class="field-error" id="acd-err-type"></span>
+                </div>
                 <div class="field span-2" data-field="name">
-                    <label class="label" for="acd-name">Nama Rekening <span class="req" aria-hidden="true">*</span></label>
-                    <input class="input" id="acd-name" name="name" maxlength="80" placeholder="Mis. BSI Operasional">
+                    <label class="label" for="acd-name">Nama <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="acd-name" name="name" maxlength="80" placeholder="Mis. BSI Operasional atau Kas Tata Usaha">
                     <span class="field-error" id="acd-err-name"></span>
                 </div>
-                <div class="field" data-field="bank_name">
+                <div class="field" data-field="bank_name" data-bank-only>
                     <label class="label" for="acd-bank">Bank</label>
                     <input class="input" id="acd-bank" name="bank_name" maxlength="60" placeholder="Mis. BSI">
                     <span class="field-error" id="acd-err-bank_name"></span>
                 </div>
-                <div class="field" data-field="account_number">
+                <div class="field" data-field="account_number" data-bank-only>
                     <label class="label" for="acd-number">No. Rekening</label>
                     <input class="input" id="acd-number" name="account_number" maxlength="40" inputmode="numeric" placeholder="Opsional">
                     <span class="field-error" id="acd-err-account_number"></span>
                 </div>
                 <div class="field span-2" data-field="account_holder">
-                    <label class="label" for="acd-holder">Atas Nama</label>
+                    <label class="label" for="acd-holder">Atas Nama / Penanggung Jawab</label>
                     <input class="input" id="acd-holder" name="account_holder" maxlength="100" placeholder="Opsional">
                     <span class="field-error" id="acd-err-account_holder"></span>
                 </div>
@@ -628,4 +683,5 @@ $links = [
 <script src="<?= e(asset('js/master.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-academic.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-accounts.js')) ?>" defer></script>
+<script src="<?= e(asset('js/master-tariff.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

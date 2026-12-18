@@ -83,7 +83,7 @@ final class Receipt
     {
         $r = Database::fetchOne(
             'SELECT r.*, s.name AS student_name, s.nis, s.student_code, s.status AS student_status,
-                    b.name AS bank_name, b.bank_name AS bank_bank, b.account_number AS bank_number, b.account_holder AS bank_holder,
+                    b.name AS bank_name, b.account_type AS bank_type, b.bank_name AS bank_bank, b.account_number AS bank_number, b.account_holder AS bank_holder,
                     u.name AS created_by_name, vu.name AS voided_by_name
                FROM payment_receipts r
                JOIN students s ON s.id = r.student_id
@@ -145,7 +145,7 @@ final class Receipt
             'status'      => $voided ? 'batal' : 'aktif',
             'student'     => ['id' => (int) $r['student_id'], 'name' => $r['student_name'], 'nis' => $r['nis'], 'code' => $r['student_code'], 'status' => $r['student_status']],
             'bank'        => $r['bank_account_id'] === null ? null : [
-                'id' => (int) $r['bank_account_id'], 'name' => $r['bank_name'], 'bank' => $r['bank_bank'], 'number' => $r['bank_number'], 'holder' => $r['bank_holder'],
+                'id' => (int) $r['bank_account_id'], 'type' => $r['bank_type'] === 'kas' ? 'kas' : 'bank', 'name' => $r['bank_name'], 'bank' => $r['bank_bank'], 'number' => $r['bank_number'], 'holder' => $r['bank_holder'],
             ],
             'created_by'  => $r['created_by_name'],
             'created_at'  => $r['created_at'],

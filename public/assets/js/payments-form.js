@@ -19,7 +19,25 @@
   var Pay = App.Pay; Pay.setCategories(raw.category_meta);
 
   var form = $('#pay-form');
-  var f = { bank: $('#f-bank'), student: $('#f-student'), nis: $('#f-nis'), date: $('#f-date'), notes: $('#f-notes') };
+  var f = { type: $('#f-type'), bank: $('#f-bank'), student: $('#f-student'), nis: $('#f-nis'), date: $('#f-date'), notes: $('#f-notes') };
+
+  /* ---------- Sumber pembayaran: Kas atau Rekening ---------- */
+  var bankOpts = Array.prototype.slice.call(f.bank.options).filter(function (o) { return o.value !== ''; });
+  var bankField = $('#f-bank-field'), bankEmpty = $('#f-bank-empty');
+  function syncSource() {
+    var t = f.type.value, list = bankOpts.filter(function (o) { return o.dataset.type === t; });
+    while (f.bank.options.length > 1) { f.bank.remove(1); }
+    list.forEach(function (o) { f.bank.appendChild(o); });
+    f.bank.value = '';
+    bankField.hidden = !t; bankEmpty.hidden = !t || list.length > 0;
+    $('#f-bank-label').firstChild.textContent = t === 'kas' ? 'Kas ' : 'Rekening ';
+    f.bank.options[0].textContent = t === 'kas' ? '— Pilih kas —' : '— Pilih rekening —';
+    if (list.length === 1) { f.bank.value = list[0].value; }   // hanya satu pilihan: langsung terpilih
+    fieldOf('source_type').classList.remove('has-error'); $('#err-source_type').textContent = '';
+    fieldOf('bank_account_id').classList.remove('has-error'); $('#err-bank_account_id').textContent = '';
+  }
+  f.type.addEventListener('change', syncSource);
+  syncSource();
   var student = null, invoices = [], selected = {}, amounts = {}, submitting = false, preselect = raw.preselect || 0, loadSeq = 0;
   var requestKey = (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '') : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
   requestKey = requestKey.slice(0, 64);
@@ -116,9 +134,11 @@
     var body = $('#det-body'), sel = selectedList();
     // pertahankan fokus input yang sedang diketik saat ringkasan dihitung ulang
     body.textContent = '';
-    $('#det-card').hidden = sel.length === 0;
+    // kartu Detail tampil selama santri punya tagihan bersisa; tombol Tambah di pojok kanan atas dipakai untuk memilih tagihannya
+    $('#det-card').hidden = !student || invoices.length === 0;
+    $('#det-scroll').hidden = sel.length === 0; $('#det-empty').hidden = sel.length > 0;
     sel.forEach(function (i) {
-      var tr = el('tr', null, null, body);
+      var tr = el('tr', null, null, body); tr.dataset.id = String(i.id);
       var t = el('td', 'cell-desc', null, tr); el('div', 'cell-main', i.label, t); el('div', 'cell-sub', i.code, t);
       el('td', 'num amt', App.rupiah(i.sisa), tr);
       var c = el('td', 'num', null, tr), inp = el('input', 'input input--money pay-amount', null, c);
@@ -137,7 +157,53 @@
       }
       inp.addEventListener('input', upd);
       upd();
+      var ac = el('td', 'col-actions', null, tr), rm = el('button', 'btn btn-ghost btn-icon btn-sm btn-danger-ghost', null, ac);
+      rm.type = 'button'; rm.title = 'Keluarkan dari detail'; rm.setAttribute('aria-label', 'Keluarkan ' + i.code + ' dari detail pembayaran');
+      rm.appendChild(App.icon('x'));
+      rm.addEventListener('click', function () { closePicker(); toggle(i, false); });
     });
+    updateNav();
+  }
+
+  /* ---------- Navigasi Detail: Geser Kiri / Geser Kanan / Tambah ---------- */
+  var nav = App.DetailNav.attach($('#det-card'), { scroller: $('#det-scroll'), label: 'Detail pembayaran (dapat digeser)', addLabel: 'Tambah', addAria: 'Tambah tagihan ke detail pembayaran', onAdd: openPicker });
+  var picker = null;
+  function remaining() { return invoices.filter(function (i) { return !selected[i.id]; }); }
+  function updateNav() {
+    if (!nav) { return; }
+    var n = remaining().length;
+    nav.setAdd(!!student && n > 0, !student ? 'Pilih santri lebih dulu' : 'Semua tagihan santri ini sudah ada di detail');
+    nav.refresh();
+    if (!n) { closePicker(); }
+  }
+  function closePicker() {
+    if (!picker) { return; }
+    picker.remove(); picker = null;
+    document.removeEventListener('pointerdown', onPickerOutside, true); document.removeEventListener('keydown', onPickerKey, true);
+    nav.button('add').setAttribute('aria-expanded', 'false');
+  }
+  function onPickerOutside(e) { if (picker && !picker.contains(e.target) && !nav.button('add').contains(e.target)) { closePicker(); } }
+  function onPickerKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); nav.button('add').focus(); } }
+  function openPicker(btn) {
+    if (picker) { closePicker(); return; }
+    var rest = remaining(); if (!rest.length) { return; }
+    picker = el('div', 'detail-pop', null, btn.parentNode);
+    picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', 'Tagihan yang dapat ditambahkan');
+    el('div', 'detail-pop-title', rest.length + ' tagihan bersisa — pilih untuk ditambahkan', picker);
+    rest.forEach(function (i) {
+      var b = el('button', 'detail-pop-item', null, picker); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      var t = el('span', null, null, b); el('span', null, i.label, t); el('small', null, i.code + (i.due_date ? ' • jatuh tempo ' + Pay.fmtDate(i.due_date) : ''), t);
+      el('b', null, App.rupiah(i.sisa), b);
+      b.addEventListener('click', function () {
+        closePicker(); toggle(i, true);
+        var row = $('#det-body tr[data-id="' + i.id + '"]');
+        if (row) { row.classList.add('is-added'); row.scrollIntoView({ block: 'nearest', inline: 'nearest' }); var inp = $('input', row); if (inp) { inp.focus(); inp.select(); } }
+      });
+    });
+    if (student) { var a = el('a', 'cell-link detail-pop-foot', 'Buat tagihan baru untuk santri ini', picker); a.href = App.url('tagihan/tambah') + '?student_id=' + student.id; a.target = '_blank'; a.rel = 'noopener'; }
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', onPickerOutside, true); document.addEventListener('keydown', onPickerKey, true);
+    var first = $('button', picker); if (first) { first.focus(); }
   }
 
   function renderSummary() {
@@ -169,7 +235,8 @@
 
   function validate(p) {
     var e = {};
-    if (!p.bank_account_id) { e.bank_account_id = 'Rekening sumber wajib dipilih.'; }
+    if (!f.type.value) { e.source_type = 'Pilih Kas atau Rekening.'; }
+    else if (!p.bank_account_id) { e.bank_account_id = f.type.value === 'kas' ? 'Kas wajib dipilih.' : 'Rekening wajib dipilih.'; }
     if (!p.student_id) { e.student_id = 'Nama santri wajib dipilih dari data santri.'; }
     if (!p.payment_date) { e.payment_date = 'Tanggal pembayaran wajib diisi.'; } else if (p.payment_date > raw.today) { e.payment_date = 'Tanggal pembayaran tidak boleh di masa depan.'; }
     if (!p.lines.length) { if (p.student_id) { e.lines = 'Pilih minimal satu tagihan yang dibayar.'; } }
@@ -186,15 +253,15 @@
     if (submitting) { return; }
     clearErrors();
     var p = payload(), errs = validate(p);
-    if (Object.keys(errs).length) { showErrors(errs); if (errs.lines && !errs.bank_account_id && !errs.student_id) { $('#inv-card').scrollIntoView({ block: 'nearest' }); } return; }
+    if (Object.keys(errs).length) { showErrors(errs); if (errs.lines && !errs.bank_account_id && !errs.source_type && !errs.student_id) { $('#inv-card').scrollIntoView({ block: 'nearest' }); } return; }
     var total = p.lines.reduce(function (n, l) { return n + l.amount; }, 0);
     var bankLabel = f.bank.options[f.bank.selectedIndex].textContent;
-    var det = [{ label: 'Santri', value: student.name }, { label: 'Rekening sumber', value: bankLabel }, { label: 'Tanggal', value: Pay.fmtDate(p.payment_date) }];
+    var det = [{ label: 'Santri', value: student.name }, { label: f.type.value === 'kas' ? 'Kas' : 'Rekening', value: bankLabel }, { label: 'Tanggal', value: Pay.fmtDate(p.payment_date) }];
     selectedList().forEach(function (i) { det.push({ label: i.label, value: App.rupiah(amounts[i.id]) }); });
     det.push({ label: 'Total pembayaran', value: App.rupiah(total), total: true });
     App.confirm({
       title: 'Simpan pembayaran?',
-      message: 'Pembayaran akan mengurangi sisa tagihan. Rekening sumber hanya informasi; saldo rekening tidak berubah.',
+      message: 'Pembayaran akan mengurangi sisa tagihan. Sumber pembayaran hanya informasi; saldo bank tidak berubah.',
       details: det, confirmText: 'Simpan Pembayaran'
     }).then(function (yes) { if (yes) { save(p); } });
   }

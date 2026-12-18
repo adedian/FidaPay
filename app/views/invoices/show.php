@@ -46,10 +46,10 @@ $this->section('actions'); ?>
     </div>
 </div>
 
-<section class="card card-flush" aria-labelledby="hist-title">
+<section class="card card-flush" id="hist-card" aria-labelledby="hist-title">
     <div class="card-head"><div><h2 id="hist-title">Riwayat Pembayaran Tagihan Ini</h2><div class="sub">Setiap pembayaran tercatat terpisah di menu Pembayaran; pembayaran yang dibatalkan tetap tampil sebagai jejak.</div></div></div>
-    <div class="table-wrap" id="hist-wrap">
-        <table class="table table-stack">
+    <div class="table-wrap detail-scroll" id="hist-wrap">
+        <table class="table">
             <thead><tr>
                 <th data-stack="title">Tanggal</th>
                 <th>Nomor Pembayaran</th>
@@ -71,5 +71,6 @@ $this->section('actions'); ?>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
+<script src="<?= e(asset('js/detail-nav.js')) ?>" defer></script>
 <script src="<?= e(asset('js/invoices-detail.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

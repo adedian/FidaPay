@@ -29,7 +29,7 @@ $this->section('actions'); ?>
                 <div><dt>Nama Santri</dt><dd id="d-student"></dd></div>
                 <div><dt>NIS</dt><dd id="d-nis"></dd></div>
                 <div><dt>Jenjang &amp; Kelas</dt><dd id="d-kelas"></dd></div>
-                <div><dt>Rekening Sumber</dt><dd id="d-bank"></dd></div>
+                <div><dt>Sumber Pembayaran</dt><dd id="d-bank"></dd></div>
                 <div class="span-2"><dt>Keterangan</dt><dd id="d-notes"></dd></div>
             </dl>
         </div>
@@ -40,10 +40,10 @@ $this->section('actions'); ?>
     </div>
 </div>
 
-<section class="card card-flush" aria-labelledby="det-title">
+<section class="card card-flush" id="det-card" aria-labelledby="det-title">
     <div class="card-head"><div><h2 id="det-title">Rincian Tagihan yang Dibayar</h2><div class="sub">Sisa setelah pembayaran dihitung pada saat transaksi ini dicatat.</div></div></div>
-    <div class="table-wrap">
-        <table class="table table-stack pay-list">
+    <div class="table-wrap detail-scroll" id="det-scroll">
+        <table class="table pay-list">
             <thead><tr>
                 <th data-stack="title">Nomor Tagihan</th>
                 <th>Kategori</th>
@@ -84,5 +84,6 @@ $this->section('actions'); ?>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
+<script src="<?= e(asset('js/detail-nav.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-detail.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

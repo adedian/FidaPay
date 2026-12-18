@@ -34,9 +34,11 @@ $router->post('/login', [AuthController::class, 'login'], ['guest']);
 $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/logout', [AuthController::class, 'logout']);
     $router->get('/dashboard', [DashboardController::class, 'index'], ['can:dashboard.view']);
-    $router->get('/api/dashboard/summary', [DashboardController::class, 'summary'], ['can:dashboard.view']);
-    $router->get('/api/dashboard/activity', [DashboardController::class, 'activity'], ['can:dashboard.view']);
-    $router->get('/api/dashboard/classes', [DashboardController::class, 'classes'], ['can:dashboard.view']);
+    $router->get('/api/dashboard/payments', [DashboardController::class, 'payments'], ['can:dashboard.view', 'can:payments.view']);
+    // Komponen Tabungan di dashboard hanya tersedia bila menu Tabungan aktif.
+    $router->get('/api/dashboard/summary', [DashboardController::class, 'summary'], ['feature:tabungan', 'can:dashboard.view']);
+    $router->get('/api/dashboard/activity', [DashboardController::class, 'activity'], ['feature:tabungan', 'can:dashboard.view']);
+    $router->get('/api/dashboard/classes', [DashboardController::class, 'classes'], ['feature:tabungan', 'can:dashboard.view']);
     $router->get('/api/sync', [SyncController::class, 'check']);
     $router->get('/api/nav', [SyncController::class, 'nav']); // sidebar terkini (mengikuti pengaturan fitur)
 
@@ -54,6 +56,7 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/api/master/fees', [MasterDataController::class, 'fees'], ['can:master.manage']);
     $router->put('/api/master/fees', [MasterDataController::class, 'saveFees'], ['can:master.manage']);
     $router->post('/api/master/fees/apply', [MasterDataController::class, 'applyFees'], ['can:master.manage']);
+    $router->put('/api/master/tariffs', [MasterDataController::class, 'saveTariffs'], ['can:master.manage']); // Tarif Massal: nominal jenis Antar Jemput & Lain-lain
     $router->post('/api/master/categories', [MasterDataController::class, 'storeCategory'], ['can:master.manage']);
     $router->put('/api/master/categories/{id:int}', [MasterDataController::class, 'updateCategory'], ['can:master.manage']);
     $router->put('/api/master/categories/{id:int}/status', [MasterDataController::class, 'categoryStatus'], ['can:master.manage']);

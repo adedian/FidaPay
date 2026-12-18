@@ -376,6 +376,43 @@ final class Invoice
         ];
     }
 
+    /**
+     * Agregat untuk dashboard: tagihan yang cocok dengan filter, dikelompokkan per kategori.
+     * @return array<int,array{category:string,n:int,due:int,paid:int}>
+     */
+    public static function totalsByCategory(array $f): array
+    {
+        [$where, $params] = self::where($f);
+        $rows = Database::fetchAll(
+            'SELECT i.category, COUNT(*) AS n, COALESCE(SUM(i.amount_due), 0) AS due, COALESCE(SUM(LEAST(COALESCE(pd.paid, 0), i.amount_due)), 0) AS paid '
+            . self::from() . " {$where} GROUP BY i.category",
+            $params
+        );
+        return array_map(static fn (array $r): array => ['category' => (string) $r['category'], 'n' => (int) $r['n'], 'due' => (int) $r['due'], 'paid' => (int) $r['paid']], $rows);
+    }
+
+    /**
+     * Agregat untuk dashboard: tagihan per kelompok waktu (tanggal tagihan). $expr = ekspresi SQL dari daftar putih (bukan input pengguna).
+     * @return array<string,array{due:int,paid:int}> kunci = nilai ekspresi
+     */
+    public static function totalsByBucket(array $f, string $expr): array
+    {
+        if (!in_array($expr, ["DATE_FORMAT(p.payment_date, '%Y-%m')", 'p.payment_date'], true)) {
+            throw new \InvalidArgumentException('Ekspresi tidak diizinkan.');
+        }
+        [$where, $params] = self::where($f);
+        $rows = Database::fetchAll(
+            "SELECT {$expr} AS k, COALESCE(SUM(i.amount_due), 0) AS due, COALESCE(SUM(LEAST(COALESCE(pd.paid, 0), i.amount_due)), 0) AS paid "
+            . self::from() . " {$where} GROUP BY k",
+            $params
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(string) $r['k']] = ['due' => (int) $r['due'], 'paid' => (int) $r['paid']];
+        }
+        return $out;
+    }
+
     /** Tahun periode yang pernah ditagihkan, untuk pilihan filter. @return int[] */
     public static function periodYears(): array
     {

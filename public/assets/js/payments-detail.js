@@ -19,15 +19,21 @@
 
   function fmtDateTime(s) { var d = String(s || '').replace('T', ' '); return Pay.fmtDate(d.slice(0, 10)) + ' ' + d.slice(11, 16); }
 
+  // Navigasi Detail: Geser Kiri/Kanan pada rincian; Tambah = catat pembayaran baru untuk santri yang sama.
+  var nav = App.DetailNav.attach($('#det-card'), {
+    scroller: $('#det-scroll'), label: 'Rincian tagihan yang dibayar (dapat digeser)', addLabel: 'Pembayaran Baru', addAria: 'Catat pembayaran baru untuk santri ini',
+    addHref: App.url('pembayaran/tambah') + '?student_id=' + rc.student.id
+  });
   function render() {
     var voided = rc.status === 'batal';
+    if (nav) { nav.setAdd(!!raw.can_create && rc.student.status !== 'nonaktif'); }
     $('#d-code').textContent = rc.code;
     $('#d-date').textContent = Pay.fmtDate(rc.date);
     var st = $('#d-student'); st.textContent = ''; st.appendChild(App.studentLink(rc.student.id, rc.student.name));
     $('#d-nis').textContent = rc.student.nis || rc.student.code || '—';
     $('#d-kelas').textContent = rc.jenjang + ' ' + rc.kelas;
     var bk = $('#d-bank');
-    if (rc.bank) { bk.textContent = rc.bank.name + [rc.bank.bank, rc.bank.number].filter(Boolean).map(function (x) { return ' • ' + x; }).join('') + (rc.bank.holder ? ' • a.n. ' + rc.bank.holder : ''); } else { bk.textContent = '—'; }
+    if (rc.bank) { bk.textContent = (rc.bank.type === 'kas' ? 'Kas — ' : 'Rekening — ') + rc.bank.name + [rc.bank.bank, rc.bank.number].filter(Boolean).map(function (x) { return ' • ' + x; }).join('') + (rc.bank.holder ? ' • a.n. ' + rc.bank.holder : ''); } else { bk.textContent = '—'; }
     $('#d-notes').textContent = rc.notes || '—';
     $('#d-created').textContent = 'Dicatat ' + fmtDateTime(rc.created_at) + (rc.created_by ? ' oleh ' + rc.created_by : '');
     var b = $('#d-status'); b.textContent = '';
@@ -53,6 +59,7 @@
       var s = el('td', null, null, tr);
       if (voided) { el('span', 'badge badge-muted', 'Dibatalkan', s); } else { s.appendChild(Pay.statusBadge(Pay.status(d.due, d.due - d.sisa_after))); }
     });
+    if (nav) { nav.refresh(); }
   }
 
   /* ---------- Pembatalan ---------- */

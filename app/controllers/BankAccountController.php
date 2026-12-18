@@ -37,7 +37,7 @@ final class BankAccountController extends Controller
         if (!empty($r['notfound'])) {
             return $this->error('Rekening tidak ditemukan.', 404);
         }
-        return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', 422, $r['errors'] ?? []);
+        return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', !empty($r['in_use']) ? 409 : 422, $r['errors'] ?? []);
     }
 
     private function actor(): array

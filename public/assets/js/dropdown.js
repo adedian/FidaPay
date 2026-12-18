@@ -11,6 +11,29 @@
   var uid = 0;
   var SEARCH_MIN = 8; // jumlah pilihan mulai dari mana kolom bisa diketik untuk mencari
   var valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  var indexDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+  var selectedDesc = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, 'selected');
+
+  /* Daftar yang sedang terbuka + semua popup yang pernah dibuat. Pendengar global dipasang SEKALI saja (bukan satu per dropdown),
+     sehingga halaman yang menggambar ulang banyak dropdown (grid tarif, pager, konten AJAX) tidak menumpuk pendengar. */
+  var openPops = [];
+  var allPops = [];
+  function repositionAll() { openPops.forEach(function (p) { p.reposition(); }); }
+  window.addEventListener('scroll', repositionAll, true);
+  window.addEventListener('resize', repositionAll);
+  // pointerdown mencakup mouse, sentuh, dan pena; mousedown dipertahankan untuk peramban lama.
+  var outsideHandler = function (e) {
+    openPops.slice().forEach(function (p) { if (!p.contains(e.target)) { p.close(); } });
+  };
+  document.addEventListener('pointerdown', outsideHandler, true);
+  document.addEventListener('mousedown', outsideHandler, true);
+  // Dropdown yang elemennya sudah dilepas dari halaman: tutup & buang agar tidak ada yang tersisa.
+  function sweep() {
+    allPops = allPops.filter(function (p) {
+      if (p.connected()) { return true; }
+      p.close(); return false;
+    });
+  }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -69,7 +92,6 @@
    */
   function popup(ui, hooks) {
     var active = -1;
-    var onMove = function () { place(ui); };
     function items() { return ui.list.querySelectorAll('li[role=option]:not(.dis)'); }
     function setActive(i) {
       var it = items();
@@ -87,16 +109,14 @@
       setTimeout(function () { if (!ui.list.hidden) { place(ui); } }, 150); // dialog yang sedang beranimasi: letakkan ulang setelah berhenti
       var sel = ui.list.querySelector('li.sel'); // sorot & tampilkan pilihan saat ini
       if (sel) { sel.scrollIntoView({ block: 'nearest' }); }
-      window.addEventListener('scroll', onMove, true);
-      window.addEventListener('resize', onMove);
+      if (openPops.indexOf(api) < 0) { openPops.push(api); }
     }
     function close() {
       if (ui.list.hidden) { return; }
       ui.list.hidden = true;
       ui.input.setAttribute('aria-expanded', 'false');
       active = -1;
-      window.removeEventListener('scroll', onMove, true);
-      window.removeEventListener('resize', onMove);
+      var at = openPops.indexOf(api); if (at >= 0) { openPops.splice(at, 1); }
       if (hooks.onClose) { hooks.onClose(); }
     }
     ui.input.addEventListener('keydown', function (e) {
@@ -106,16 +126,22 @@
         if (!ui.list.hidden) {
           var it = items();
           var pick = active >= 0 ? it[active] : (hooks.enterPicksFirst && it.length === 1 ? it[0] : null);
-          if (pick) { e.preventDefault(); pick.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); }
+          if (pick) { e.preventDefault(); pick.click(); }
           else if (hooks.blockEnter) { e.preventDefault(); }
         }
       } else if (e.key === 'Escape') { if (!ui.list.hidden) { e.preventDefault(); e.stopPropagation(); close(); } }
       else if (e.key === 'Tab') { close(); }
       else if (e.key === ' ' && ui.input.readOnly) { e.preventDefault(); open(); }
     });
-    document.addEventListener('mousedown', function (e) { if (!ui.list.hidden && !ui.wrap.contains(e.target)) { close(); } });
     ui.list.addEventListener('mousedown', function (e) { e.preventDefault(); }); // jaga fokus kolom
-    return { open: open, close: close, setActive: setActive, isOpen: function () { return !ui.list.hidden; }, reposition: function () { if (!ui.list.hidden) { place(ui); } } };
+    var api = {
+      open: open, close: close, setActive: setActive, isOpen: function () { return !ui.list.hidden; },
+      reposition: function () { if (!ui.list.hidden) { place(ui); } },
+      contains: function (n) { return ui.wrap.contains(n); },
+      connected: function () { return ui.wrap.isConnected; }
+    };
+    allPops.push(api);
+    return api;
   }
 
   /* ---------- <select> ---------- */
@@ -176,7 +202,7 @@
         var li = el('li', 'dd-opt' + (o.value === valueDesc.get.call(sel) ? ' sel' : '') + (isPlaceholder(o) ? ' dd-none' : ''));
         li.setAttribute('role', 'option');
         li.textContent = o.text || '—';
-        if (o.disabled) { li.classList.add('dis'); } else { li.addEventListener('mousedown', function () { choose(o.value); }); }
+        if (o.disabled) { li.classList.add('dis'); } else { li.addEventListener('click', function () { choose(o.value); }); }
         ui.list.appendChild(li);
         n++;
       });
@@ -195,6 +221,8 @@
 
     // nilai/pilihan yang diubah lewat kode ikut tersinkron
     Object.defineProperty(sel, 'value', { configurable: true, get: function () { return valueDesc.get.call(this); }, set: function (v) { valueDesc.set.call(this, v); sync(); } });
+    Object.defineProperty(sel, 'selectedIndex', { configurable: true, get: function () { return indexDesc.get.call(this); }, set: function (v) { indexDesc.set.call(this, v); sync(); } });
+    sel.__ddSync = sync;
     sel.addEventListener('change', sync);
     new MutationObserver(function () { sync(); if (pop.isOpen()) { render(''); } }).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'selected', 'label'] });
     if (sel.form) { sel.form.addEventListener('reset', function () { setTimeout(sync, 0); }); }
@@ -205,7 +233,7 @@
   function enhanceDatalist(input) {
     var id = input.getAttribute('list');
     if (input.__ddl) { // halaman mengganti daftar saran: arahkan ke daftar baru, matikan popup bawaan browser lagi
-      if (id) { input.setAttribute('data-dd-list', id); input.removeAttribute('list'); }
+      if (id) { input.setAttribute('data-dd-list', id); input.removeAttribute('list'); input.__ddlWatch(id); }
       return;
     }
     if (!id) { return; }
@@ -239,7 +267,7 @@
         if (q && (o.value + ' ' + o.text).toLowerCase().indexOf(q) < 0) { return; }
         var li = el('li', 'dd-opt' + (o.value.toLowerCase() === input.value.toLowerCase().trim() ? ' sel' : ''), o.text);
         li.setAttribute('role', 'option');
-        li.addEventListener('mousedown', function () {
+        li.addEventListener('click', function () {
           input.value = o.value;
           input.dispatchEvent(new Event('input', { bubbles: true }));
           input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -257,8 +285,14 @@
     input.addEventListener('click', function () { if (!pop.isOpen()) { openIfAny(); } });
     input.addEventListener('input', function () { filtering = true; if (!pop.isOpen()) { pop.open(); } render(); pop.setActive(-1); });
     // daftar saran diisi ulang oleh halaman (mis. setelah jenjang diganti): segarkan bila sedang terbuka
-    var dl = document.getElementById(id);
-    if (dl) { new MutationObserver(function () { if (pop.isOpen()) { render(); } }).observe(dl, { childList: true }); }
+    var watcher = new MutationObserver(function () { if (pop.isOpen()) { render(); } });
+    input.__ddlWatch = function (listId) {
+      watcher.disconnect();
+      var node = document.getElementById(listId);
+      if (node) { watcher.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['label', 'value'] }); }
+      if (pop.isOpen()) { render(); }
+    };
+    input.__ddlWatch(id);
   }
 
   function scan(root) {
@@ -272,6 +306,7 @@
     // elemen yang dibuat belakangan oleh JavaScript halaman
     var queued = false;
     new MutationObserver(function (muts) {
+      if (muts.some(function (m) { return m.removedNodes.length > 0; })) { setTimeout(sweep, 0); }
       var need = muts.some(function (m) {
         if (m.target.closest && m.target.closest('.dd-list')) { return false; }   // abaikan isi daftar kita sendiri
         return m.type === 'attributes' || m.addedNodes.length > 0;
@@ -280,6 +315,18 @@
       queued = true;
       setTimeout(function () { queued = false; scan(document); }, 0);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['list'] });
+  }
+
+  // <option>.selected = true lewat kode juga menyegarkan tampilan dropdown-nya.
+  if (selectedDesc && selectedDesc.set) {
+    Object.defineProperty(HTMLOptionElement.prototype, 'selected', {
+      configurable: true, enumerable: selectedDesc.enumerable, get: selectedDesc.get,
+      set: function (v) {
+        selectedDesc.set.call(this, v);
+        var sel = this.parentNode && (this.parentNode.__ddSync ? this.parentNode : (this.parentNode.parentNode && this.parentNode.parentNode.__ddSync ? this.parentNode.parentNode : null));
+        if (sel) { sel.__ddSync(); }
+      }
+    });
   }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }

@@ -56,7 +56,7 @@
 
       var ac = el('td', 'col-actions', null, tr);
       U.actionBtn(ac, 'pencil', 'Ubah ' + l.name, 'Ubah', function () { openLevel(l); });
-      if (l.can_delete) { U.actionBtn(ac, 'trash', 'Hapus ' + l.name, 'Hapus', function () { deleteLevel(l); }, 'btn-danger-ghost'); }
+      U.actionBtn(ac, 'trash', 'Hapus ' + l.name, 'Hapus', function () { deleteLevel(l); }, 'btn-danger-ghost');
     });
   }
 
@@ -154,15 +154,30 @@
     finish();
   });
 
+  /** Nonaktifkan jenjang tanpa membuka dialog Ubah (dipakai alur Hapus bila jenjang masih dipakai). */
+  function deactivateLevel(l) {
+    var body = { name: l.name, kind: l.kind, grades: l.grades, sections: (l.sections || []).join(','), next_code: l.next_code || '', print_name: l.print_name || '', sort_order: l.sort_order, is_active: false };
+    return App.api('api/master/levels/' + l.id, { method: 'PUT', data: body })
+      .then(function (res) { App.toast('success', 'Jenjang dinonaktifkan. Data santri dan transaksi tetap tersimpan.'); take(res.data); })
+      .catch(function (e) { App.toast('error', e.message); });
+  }
+  function levelBlockReason(l) {
+    if (l.can_delete) { return null; }
+    var why = [];
+    if (l.students > 0) { why.push(l.students + ' santri'); }
+    if (l.tx > 0) { why.push(l.tx + ' transaksi tabungan'); }
+    if (l.next_from && l.next_from.length) { return 'Jenjang ini menjadi jenjang tujuan dari ' + l.next_from.join(', ') + '. Ubah dulu aturan "setelah kelas terakhir" jenjang tersebut.'; }
+    if (!why.length && levels.length <= 1) { return 'Jenjang terakhir tidak dapat dihapus.'; }
+    return 'Jenjang ini masih dipakai' + (why.length ? ' (' + why.join(', ') + ')' : ' pada riwayat kenaikan kelas') + ', jadi tidak dapat dihapus agar data tetap utuh.';
+  }
   function deleteLevel(l) {
-    App.confirm({
+    U.removeFlow({
       title: 'Hapus jenjang?', message: 'Jenjang ini belum dipakai santri maupun transaksi. Penghapusan tidak dapat dibatalkan.',
-      details: [{ label: 'Jenjang', value: l.code + ' — ' + l.name }], confirmText: 'Hapus', tone: 'danger'
-    }).then(function (yes) {
-      if (!yes) { return; }
-      App.api('api/master/levels/' + l.id, { method: 'DELETE' })
-        .then(function (res) { App.toast('success', res.message); take(res.data); })
-        .catch(function (e) { App.toast('error', e.message); });
+      details: [{ label: 'Jenjang', value: l.code + ' — ' + l.name }, { label: 'Santri tercatat', value: String(l.students) }, { label: 'Transaksi tabungan', value: String(l.tx) }],
+      blocked: levelBlockReason(l),
+      deactivate: l.is_active && levels.length > 1 ? function () { return deactivateLevel(l); } : null,
+      request: function () { return App.api('api/master/levels/' + l.id, { method: 'DELETE' }); },
+      done: function (res) { take(res.data); }
     });
   }
 
@@ -197,7 +212,7 @@
 
       var ac = el('td', 'col-actions', null, tr);
       U.actionBtn(ac, 'pencil', 'Atur kelas ' + c.jenjang + ' ' + c.kelas, 'Atur', function () { openRoom(c); });
-      if (c.can_delete) { U.actionBtn(ac, 'trash', (c.in_rule ? 'Hapus pengaturan kelas ' : 'Hapus kelas ') + c.jenjang + ' ' + c.kelas, 'Hapus', function () { deleteRoom(c); }, 'btn-danger-ghost'); }
+      if (c.id) { U.actionBtn(ac, 'trash', (c.in_rule ? 'Hapus pengaturan kelas ' : 'Hapus kelas ') + c.jenjang + ' ' + c.kelas, 'Hapus', function () { deleteRoom(c); }, 'btn-danger-ghost'); }
     });
     if (!shown) {
       var r = el('tr', null, null, ctbody), td = el('td', 'muted', 'Belum ada kelas untuk jenjang ini. Atur tingkat dan rombel di tab Jenjang.', r); td.colSpan = 5;
@@ -249,16 +264,21 @@
     finish();
   });
 
+  function deactivateRoom(c) {
+    var body = { jenjang: c.jenjang, kelas: c.kelas, homeroom: c.homeroom || '', capacity: c.capacity === null ? '' : c.capacity, note: c.note || '', is_active: false };
+    return App.api('api/master/classes', { method: 'POST', data: body })
+      .then(function (res) { App.toast('success', 'Kelas dinonaktifkan. Santri yang sudah di kelas ini tetap tercatat.'); take(res.data); })
+      .catch(function (e) { App.toast('error', e.message); });
+  }
   function deleteRoom(c) {
-    App.confirm({
+    U.removeFlow({
       title: c.in_rule ? 'Hapus pengaturan kelas?' : 'Hapus kelas?',
       message: c.in_rule ? 'Wali kelas, kapasitas, dan catatan kelas ini dihapus. Kelas tetap tersedia karena dibentuk aturan jenjang.' : 'Kelas ini belum dipakai santri. Penghapusan tidak dapat dibatalkan.',
-      details: [{ label: 'Kelas', value: c.jenjang + ' ' + c.kelas }], confirmText: 'Hapus', tone: 'danger'
-    }).then(function (yes) {
-      if (!yes) { return; }
-      App.api('api/master/classes/' + c.id, { method: 'DELETE' })
-        .then(function (res) { App.toast('success', res.message); take(res.data); })
-        .catch(function (e) { App.toast('error', e.message); });
+      details: [{ label: 'Kelas', value: c.jenjang + ' ' + c.kelas }, { label: 'Wali kelas', value: c.homeroom || '–' }, { label: 'Santri tercatat', value: String(c.students) }],
+      blocked: c.students > 0 ? 'Kelas ini masih dipakai ' + c.students + ' santri, jadi tidak dapat dihapus. Pindahkan santrinya dulu.' : null,
+      deactivate: c.is_active ? function () { return deactivateRoom(c); } : null,
+      request: function () { return App.api('api/master/classes/' + c.id, { method: 'DELETE' }); },
+      done: function (res) { take(res.data); }
     });
   }
 
@@ -281,7 +301,7 @@
       var ac = el('td', 'col-actions', null, tr);
       if (!y.is_active) { U.actionBtn(ac, 'circle-check', 'Jadikan TA ' + y.label + ' aktif', 'Jadikan aktif', function () { activateYear(y); }); }
       U.actionBtn(ac, 'pencil', 'Ubah periode TA ' + y.label, 'Ubah', function () { openYear(y); });
-      if (y.can_delete) { U.actionBtn(ac, 'trash', 'Hapus TA ' + y.label, 'Hapus', function () { deleteYear(y); }, 'btn-danger-ghost'); }
+      U.actionBtn(ac, 'trash', 'Hapus TA ' + y.label, 'Hapus', function () { deleteYear(y); }, 'btn-danger-ghost');
     });
     if (!years.length) {
       var tr = el('tr', null, null, ytbody), td = el('td', 'muted', 'Belum ada tahun ajaran. Tambahkan yang pertama.', tr); td.colSpan = 6;
@@ -327,14 +347,15 @@
     });
   }
   function deleteYear(y) {
-    App.confirm({
+    var blocked = null;
+    if (y.is_active) { blocked = 'Tahun ajaran aktif tidak dapat dihapus. Jadikan tahun ajaran lain aktif lebih dulu.'; }
+    else if (!y.can_delete) { blocked = 'Tahun ajaran ini sudah dipakai pada ' + y.batches + ' proses kenaikan kelas dan ' + y.alumni + ' data alumni, jadi tidak dapat dihapus agar riwayat tetap utuh.'; }
+    U.removeFlow({
       title: 'Hapus tahun ajaran?', message: 'Tahun ajaran ini belum dipakai pada kenaikan kelas maupun data alumni. Penghapusan tidak dapat dibatalkan.',
-      details: [{ label: 'Tahun ajaran', value: 'TA ' + y.label }], confirmText: 'Hapus', tone: 'danger'
-    }).then(function (yes) {
-      if (!yes) { return; }
-      App.api('api/master/years/' + y.id, { method: 'DELETE' })
-        .then(function (res) { App.toast('success', res.message); take(res.data); })
-        .catch(function (e) { App.toast('error', e.message); });
+      details: [{ label: 'Tahun ajaran', value: 'TA ' + y.label }, { label: 'Proses kenaikan', value: String(y.batches) }, { label: 'Alumni', value: String(y.alumni) }],
+      blocked: blocked, deactivate: null,
+      request: function () { return App.api('api/master/years/' + y.id, { method: 'DELETE' }); },
+      done: function (res) { take(res.data); }
     });
   }
 

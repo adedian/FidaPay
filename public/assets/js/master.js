@@ -83,6 +83,7 @@
     fstate.kelas = fillKelas($('#ff-kelas'), fstate.jenjang, fstate.kelas, 'Semua');
     fillKelas($('#bk-kelas'), $('#bk-jenjang').value, '', 'Semua kelas');
   }
+  var applyHooks = [];   // modul lain (Tarif Massal) ikut menggambar ulang saat data master berubah
   function apply(snap) {
     if (!snap) { return; }
     if (snap.levels) { levels = snap.levels; }
@@ -92,12 +93,40 @@
     if (snap.presets) { presets = snap.presets; }
     if (snap.rev != null) { rev = snap.rev; }
     renderCategories(); renderPresets(); fillCategorySelects(); renderHead(); renderRows(); fillMissing();
+    applyHooks.forEach(function (fn) { fn(); });
   }
   function actionBtn(parent, icon, label, short, fn, extra) {
     var b = el('button', 'btn btn-ghost btn-icon btn-sm' + (extra ? ' ' + extra : ''), null, parent); b.type = 'button';
     b.setAttribute('aria-label', label); b.title = short; b.dataset.short = short; b.appendChild(App.icon(icon));
     b.addEventListener('click', fn);
     return b;
+  }
+
+  /**
+   * Alur Hapus yang seragam untuk semua data master (satu pintu, supaya perilakunya sama di setiap tab):
+   *  - o.blocked (teks) = data masih dipakai/tidak boleh dihapus -> dijelaskan, dan bila o.deactivate ada, ditawarkan Nonaktifkan
+   *  - selain itu: konfirmasi dengan rincian data -> permintaan DELETE -> notifikasi -> o.done(res) memperbarui tabel tanpa muat ulang.
+   *  - Server tetap memeriksa ulang; jawaban 409 ("masih dipakai") diperlakukan sama seperti o.blocked.
+   * o: {title, message, details[], blocked, deactivate: fn()->Promise, request: fn()->Promise, done: fn(res)}
+   */
+  function removeFlow(o) {
+    function explain(msg) {
+      var can = typeof o.deactivate === 'function';
+      return App.confirm({
+        title: 'Data tidak dapat dihapus',
+        message: msg + (can ? ' Nonaktifkan saja? Data tidak muncul lagi sebagai pilihan baru, sedangkan riwayat dan transaksi lama tetap tersimpan.' : ''),
+        details: o.details, confirmText: can ? 'Nonaktifkan' : 'Mengerti', cancelText: can ? 'Batal' : 'Tutup', tone: can ? 'primary' : 'danger'
+      }).then(function (yes) { if (yes && can) { return o.deactivate(); } });
+    }
+    if (o.blocked) { return explain(o.blocked); }
+    return App.confirm({ title: o.title, message: o.message, details: o.details, confirmText: 'Hapus', tone: 'danger' }).then(function (yes) {
+      if (!yes) { return; }
+      return o.request().then(function (res) { App.toast('success', res.message); o.done(res); })
+        .catch(function (err) {
+          if (err && err.status === 409) { return explain(err.message); }
+          App.toast('error', err.message, { duration: 9000 });
+        });
+    });
   }
 
   /* ======================================================================
@@ -362,7 +391,7 @@
       actionBtn(ac, 'pencil', 'Ubah ' + c.name, 'Ubah', function () { openCategory(c); });
       if (!c.is_system) {
         actionBtn(ac, c.is_active ? 'circle-x' : 'circle-check', (c.is_active ? 'Nonaktifkan ' : 'Aktifkan ') + c.name, c.is_active ? 'Nonaktifkan' : 'Aktifkan', function () { toggleCategory(c); });
-        if (c.can_delete) { actionBtn(ac, 'trash', 'Hapus ' + c.name, 'Hapus', function () { deleteCategory(c); }, 'btn-danger-ghost'); }
+        actionBtn(ac, 'trash', 'Hapus ' + c.name, 'Hapus', function () { deleteCategory(c); }, 'btn-danger-ghost');
       }
     });
   }
@@ -401,30 +430,29 @@
       .then(function () { App.setLoading(btn, false); });
   });
 
-  function toggleCategory(c) {
+  function toggleCategory(c, skipConfirm) {
     var off = c.is_active;
     var go = function () {
       return App.api('api/master/categories/' + c.id + '/status', { method: 'PUT', data: { active: !off } })
         .then(function (res) { App.toast('success', res.message); apply(res.data); loadFees(); })
         .catch(function (e) { App.toast('error', e.message); });
     };
-    if (!off) { go(); return; }
-    App.confirm({
+    if (!off || skipConfirm) { return go(); }
+    return App.confirm({
       title: 'Nonaktifkan kategori?',
       message: 'Kategori tidak muncul lagi pada transaksi baru dan kolom tarif. Transaksi lama dan tarif santri tetap tersimpan, dan bisa diaktifkan kembali kapan saja.',
       details: [{ label: 'Kategori', value: c.name }, { label: 'Tagihan tercatat', value: String(c.items) }], confirmText: 'Nonaktifkan', tone: 'danger'
-    }).then(function (yes) { if (yes) { go(); } });
+    }).then(function (yes) { if (yes) { return go(); } });
   }
   function deleteCategory(c) {
-    App.confirm({
+    removeFlow({
       title: 'Hapus kategori?',
       message: 'Kategori ini belum pernah dipakai pada transaksi. Menghapusnya juga menghapus ' + c.fees + ' tarif santri untuk kategori ini, dan tidak dapat dibatalkan.',
-      details: [{ label: 'Kategori', value: c.name }, { label: 'Tarif santri ikut terhapus', value: String(c.fees), total: true }], confirmText: 'Hapus', tone: 'danger'
-    }).then(function (yes) {
-      if (!yes) { return; }
-      App.api('api/master/categories/' + c.id, { method: 'DELETE' })
-        .then(function (res) { App.toast('success', res.message); apply(res.data); loadFees(); })
-        .catch(function (e) { App.toast('error', e.message); });
+      details: [{ label: 'Kategori', value: c.name }, { label: 'Tagihan tercatat', value: String(c.ever != null ? c.ever : c.items) }, { label: 'Tarif santri ikut terhapus', value: String(c.fees), total: true }],
+      blocked: c.can_delete ? null : 'Kategori ini sudah dipakai pada ' + (c.ever || c.items) + ' tagihan, jadi tidak dapat dihapus agar riwayat tetap utuh.',
+      deactivate: c.is_active ? function () { return toggleCategory(c, true); } : null,
+      request: function () { return App.api('api/master/categories/' + c.id, { method: 'DELETE' }); },
+      done: function (res) { apply(res.data); loadFees(); }
     });
   }
 
@@ -443,7 +471,9 @@
       var c = catByCode(p.category_code);
       var tr = el('tr', p.is_active ? '' : 'is-muted', null, ptbody);
       var kc = el('td', null, null, tr); el('span', 'badge badge-outline cat-' + (c ? c.type : 'lainnya'), c ? c.name : p.category_code, kc);
-      el('td', 'cell-main', p.name, tr);
+      var pn = el('td', null, null, tr);
+      el('div', 'cell-main', p.name, pn);
+      if (p.note) { el('div', 'cell-sub', p.note, pn); }
       el('td', 'num amt', p.amount ? App.rupiah(p.amount) : '–', tr);
       var st = el('td', null, null, tr);
       el('span', 'badge ' + (p.is_active ? 'badge-success' : 'badge-muted'), p.is_active ? 'Aktif' : 'Nonaktif', st);
@@ -474,7 +504,7 @@
     sel.disabled = !!p;
     $('#pd-status-field').hidden = !p;
     if (p) {
-      sel.value = p.category_code; $('#pd-name').value = p.name; $('#pd-amount').value = p.amount ? App.formatMoney(p.amount) : '';
+      sel.value = p.category_code; $('#pd-name').value = p.name; $('#pd-amount').value = p.amount ? App.formatMoney(p.amount) : ''; $('#pd-note').value = p.note || '';
       $('#pd-sort').value = p.sort_order; $('#pd-status').value = p.is_active ? '1' : '0';
     } else if (pfilter.value && list.some(function (c) { return c.code === pfilter.value; })) { sel.value = pfilter.value; }
     pdlg.showModal(); (p ? $('#pd-name') : sel).focus();
@@ -485,7 +515,7 @@
   pform.addEventListener('submit', function (e) {
     e.preventDefault(); clearErrors(pform, pErr);
     var btn = $('#pd-save');
-    var body = { name: $('#pd-name').value, amount: App.parseMoney($('#pd-amount').value) || '', sort_order: $('#pd-sort').value };
+    var body = { name: $('#pd-name').value, amount: App.parseMoney($('#pd-amount').value) || '', sort_order: $('#pd-sort').value, note: $('#pd-note').value };
     if (editingPre) { body.is_active = $('#pd-status').value === '1'; } else { body.category_code = $('#pd-category').value; }
     App.setLoading(btn, true, 'Menyimpan...');
     var req = editingPre ? App.api('api/master/presets/' + editingPre.id, { method: 'PUT', data: body }) : App.api('api/master/presets', { method: 'POST', data: body });
@@ -493,22 +523,31 @@
       .catch(function (err) { showErrors(pform, pErr, 'pd-err-', err.status === 422 ? err.errors : {}, err.message); })
       .then(function () { App.setLoading(btn, false); });
   });
+  /** Ubah status aktif jenis tanpa membuka dialog (dipakai alur Hapus & Tarif Massal). */
+  function setPresetActive(p, active) {
+    return App.api('api/master/presets/' + p.id, { method: 'PUT', data: { name: p.name, amount: p.amount || '', note: p.note || '', sort_order: p.sort_order, is_active: active } })
+      .then(function (res) { App.toast('success', active ? 'Jenis diaktifkan.' : 'Jenis dinonaktifkan. Riwayat tetap tersimpan.'); apply(res.data); })
+      .catch(function (e) { App.toast('error', e.message); });
+  }
   function deletePreset(p) {
     var c = catByCode(p.category_code);
-    App.confirm({
+    removeFlow({
       title: 'Hapus jenis/nama ini?',
-      message: 'Hanya hilang dari daftar saran. Transaksi yang sudah memakainya tidak berubah.',
-      details: [{ label: 'Kategori', value: c ? c.name : p.category_code }, { label: 'Jenis/Nama', value: p.name }], confirmText: 'Hapus', tone: 'danger'
-    }).then(function (yes) {
-      if (!yes) { return; }
-      App.api('api/master/presets/' + p.id, { method: 'DELETE' })
-        .then(function (res) { App.toast('success', res.message); apply(res.data); })
-        .catch(function (e) { App.toast('error', e.message); });
+      message: 'Jenis ini hilang dari daftar pilihan dan Tarif Massal. Tagihan yang sudah tercatat tidak berubah.',
+      details: [{ label: 'Kategori', value: c ? c.name : p.category_code }, { label: 'Jenis/Nama', value: p.name }, { label: 'Tarif santri yang memakai nama ini', value: String(p.fees || 0) }],
+      blocked: p.can_delete === false ? 'Jenis ini sudah dipakai pada ' + (p.ever || p.items) + ' tagihan, jadi tidak dapat dihapus agar riwayat tetap utuh.' : null,
+      deactivate: p.is_active ? function () { return setPresetActive(p, false); } : null,
+      request: function () { return App.api('api/master/presets/' + p.id, { method: 'DELETE' }); },
+      done: function (res) { apply(res.data); }
     });
   }
 
   /* Dipakai master-academic.js (tab Jenjang & Tahun Ajaran) */
-  App.MasterUi = { raw: raw, el: el, opt: opt, clearErrors: clearErrors, showErrors: showErrors, actionBtn: actionBtn, apply: apply, showTab: showTab };
+  App.MasterUi = {
+    raw: raw, el: el, opt: opt, clearErrors: clearErrors, showErrors: showErrors, actionBtn: actionBtn, apply: apply, showTab: showTab,
+    removeFlow: removeFlow, openPreset: openPreset, openCategory: openCategory, setPresetActive: setPresetActive, onApply: function (fn) { applyHooks.push(fn); },
+    categories: function () { return cats; }, presets: function () { return presets; }, catByCode: catByCode, refreshFees: function () { return loadFees(); }
+  };
 
   /* ---------- Pasang ---------- */
   renderCategories(); fillCategorySelects(); renderPresets(); renderHead();

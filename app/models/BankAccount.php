@@ -7,7 +7,7 @@ use App\Core\Database;
 use PDOException;
 
 /**
- * Master Rekening: daftar rekening yang dipilih sebagai "Rekening Sumber" pada Pembayaran.
+ * Master Kas & Rekening: daftar sumber dana (tipe kas atau bank) yang dipilih pada Pembayaran.
  * Hanya informasi pencatatan — tidak punya saldo dan tidak pernah membuat mutasi/Cashflow.
  */
 final class BankAccount
@@ -29,7 +29,7 @@ final class BankAccount
         $rows = Database::fetchAll(
             'SELECT b.*, (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS used,
                     (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever
-               FROM bank_accounts b ORDER BY b.is_active DESC, b.name'
+               FROM bank_accounts b ORDER BY b.is_active DESC, b.account_type = \'bank\', b.name'
         );
         return array_map([self::class, 'present'], $rows);
     }
@@ -43,7 +43,7 @@ final class BankAccount
     /** Semua rekening ringkas (id, label) — untuk filter riwayat; rekening nonaktif tetap ada agar riwayat bisa difilter. */
     public static function options(): array
     {
-        return array_map(static fn (array $b): array => ['id' => $b['id'], 'label' => $b['label'], 'is_active' => $b['is_active']], self::all());
+        return array_map(static fn (array $b): array => ['id' => $b['id'], 'label' => $b['label'], 'type' => $b['type'], 'is_active' => $b['is_active']], self::all());
     }
 
     public static function find(int $id): ?array
@@ -60,8 +60,8 @@ final class BankAccount
     public static function insert(array $d): int
     {
         Database::execute(
-            'INSERT INTO bank_accounts (name, bank_name, account_number, account_holder, is_active) VALUES (?, ?, ?, ?, ?)',
-            [$d['name'], $d['bank_name'], $d['account_number'], $d['account_holder'], $d['is_active'] ? 1 : 0]
+            'INSERT INTO bank_accounts (name, account_type, bank_name, account_number, account_holder, is_active) VALUES (?, ?, ?, ?, ?, ?)',
+            [$d['name'], $d['type'], $d['bank_name'], $d['account_number'], $d['account_holder'], $d['is_active'] ? 1 : 0]
         );
         return Database::lastInsertId();
     }
@@ -69,8 +69,8 @@ final class BankAccount
     public static function update(int $id, array $d): void
     {
         Database::execute(
-            'UPDATE bank_accounts SET name = ?, bank_name = ?, account_number = ?, account_holder = ?, is_active = ? WHERE id = ?',
-            [$d['name'], $d['bank_name'], $d['account_number'], $d['account_holder'], $d['is_active'] ? 1 : 0, $id]
+            'UPDATE bank_accounts SET name = ?, account_type = ?, bank_name = ?, account_number = ?, account_holder = ?, is_active = ? WHERE id = ?',
+            [$d['name'], $d['type'], $d['bank_name'], $d['account_number'], $d['account_holder'], $d['is_active'] ? 1 : 0, $id]
         );
     }
 
@@ -90,6 +90,7 @@ final class BankAccount
         return [
             'id'             => (int) $r['id'],
             'name'           => (string) $r['name'],
+            'type'           => ($r['account_type'] ?? 'bank') === 'kas' ? 'kas' : 'bank',
             'bank_name'      => $r['bank_name'],
             'account_number' => $r['account_number'],
             'account_holder' => $r['account_holder'],
@@ -97,7 +98,7 @@ final class BankAccount
             'used'           => (int) $r['used'],
             'used_ever'      => (int) $r['used_ever'],
             // label di dropdown: nama + (bank no. rekening)
-            'label'          => (string) $r['name'] . ($parts ? ' — ' . implode(' ', $parts) : ''),
+            'label'          => (string) $r['name'] . ($parts && ($r['account_type'] ?? 'bank') !== 'kas' ? ' — ' . implode(' ', $parts) : ''),
         ];
     }
 }

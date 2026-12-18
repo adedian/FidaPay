@@ -26,10 +26,14 @@ final class BankAccountService
         $bank   = $clean($in['bank_name'] ?? '');
         $number = $clean($in['account_number'] ?? '');
         $holder = $clean($in['account_holder'] ?? '');
+        $type   = strtolower($clean($in['type'] ?? ''));
         $active = !array_key_exists('is_active', $in) || filter_var($in['is_active'], FILTER_VALIDATE_BOOLEAN);
 
+        if ($type !== '' && !in_array($type, ['bank', 'kas'], true)) {
+            $errors['type'] = 'Tipe harus Kas atau Bank.';
+        }
         if ($name === '') {
-            $errors['name'] = 'Nama rekening wajib diisi.';
+            $errors['name'] = 'Nama kas/rekening wajib diisi.';
         } elseif (mb_strlen($name) > 80) {
             $errors['name'] = 'Nama rekening maksimal 80 karakter.';
         }
@@ -53,7 +57,13 @@ final class BankAccountService
                 return ['ok' => false, 'notfound' => true];
             }
         }
-        $d = ['name' => $name, 'bank_name' => $bank !== '' ? $bank : null, 'account_number' => $number !== '' ? $number : null,
+        if ($type === '') {
+            $type = $existing['type'] ?? 'bank';   // permintaan lama tanpa tipe: pertahankan tipe yang ada
+        }
+        if ($type === 'kas') {
+            $bank = $number = '';                   // kas = uang tunai, tanpa bank / no. rekening
+        }
+        $d = ['name' => $name, 'type' => $type, 'bank_name' => $bank !== '' ? $bank : null, 'account_number' => $number !== '' ? $number : null,
               'account_holder' => $holder !== '' ? $holder : null, 'is_active' => $active];
 
         try {
@@ -63,11 +73,11 @@ final class BankAccountService
                 }
                 if ($id === null) {
                     $newId = BankAccount::insert($d);
-                    AuditLog::record('Menambahkan rekening', 'Master Rekening', (string) $newId, $d['name'] . ($d['account_number'] ? ' (' . $d['account_number'] . ')' : ''), $actor);
+                    AuditLog::record('Menambahkan ' . ($d['type'] === 'kas' ? 'kas' : 'rekening'), 'Master Rekening', (string) $newId, $d['name'] . ($d['account_number'] ? ' (' . $d['account_number'] . ')' : ''), $actor);
                 } else {
                     BankAccount::update($id, $d);
                     $changes = [];
-                    foreach (['name' => 'nama', 'bank_name' => 'bank', 'account_number' => 'no. rekening', 'account_holder' => 'pemilik'] as $k => $label) {
+                    foreach (['name' => 'nama', 'type' => 'tipe', 'bank_name' => 'bank', 'account_number' => 'no. rekening', 'account_holder' => 'pemilik'] as $k => $label) {
                         if ((string) $existing[$k] !== (string) $d[$k]) {
                             $changes[] = $label . ' “' . $existing[$k] . '” → “' . $d[$k] . '”';
                         }
@@ -98,7 +108,7 @@ final class BankAccountService
             return ['ok' => false, 'notfound' => true];
         }
         if ($b['used_ever'] > 0) {
-            return ['ok' => false, 'message' => 'Rekening ini sudah tercatat pada ' . $b['used_ever'] . ' pembayaran dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
+            return ['ok' => false, 'in_use' => true, 'message' => 'Rekening ini sudah tercatat pada ' . $b['used_ever'] . ' pembayaran dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
         }
         Database::transaction(function () use ($b, $actor): void {
             BankAccount::delete($b['id']);

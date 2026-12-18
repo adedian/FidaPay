@@ -223,22 +223,24 @@
   .av-ring { position: absolute; border-radius: 50%; border: 1.5px dashed rgba(217, 184, 98, .4); }
   .av-ring--1 { inset: 6%; animation: av-spin 60s linear infinite; }
   .av-ring--2 { inset: 22%; border-style: solid; border-color: rgba(232, 241, 234, .12); animation: av-spin 90s linear infinite reverse; }
-  .av-piggy { position: absolute; left: 14%; top: 22%; width: 72%; height: auto; overflow: visible; animation: av-bob 5s ease-in-out infinite; }
-  .av-coin {
-    position: absolute; border-radius: 50%; border: 2px solid #B8923A; animation: av-bob 4.5s ease-in-out infinite;
-    background: radial-gradient(circle at 35% 30%, #F8E39A, #C99B2C); box-shadow: 0 6px 16px rgba(0, 0, 0, .25);
+  .av-logo {
+    position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; margin: -19% 0 0 -19%; display: grid; place-items: center;
+    border-radius: 26%; overflow: hidden; background: #fff; color: var(--green-900);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .32), 0 0 0 6px rgba(217, 184, 98, .24); animation: av-bob 6s ease-in-out infinite;
   }
-  .av-coin::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; border: 1.5px solid rgba(255, 243, 196, .85); }
-  .av-coin--1 { width: 50px; height: 50px; left: 20%; top: 8%; animation-delay: -1s; }
-  .av-coin--2 { width: 34px; height: 34px; right: 12%; top: 30%; animation-delay: -2.4s; }
-  .av-coin--3 { width: 28px; height: 28px; left: 6%; bottom: 20%; animation-delay: -3.2s; }
-  .av-note {
-    position: absolute; width: 70px; height: 38px; border-radius: 5px; border: 2px solid #2F9E5B;
-    background: linear-gradient(135deg, #CBF0D4, #7FCB98); box-shadow: 0 6px 16px rgba(0, 0, 0, .22); animation: av-bob 5.5s ease-in-out infinite;
+  .av-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .av-logo svg { width: 52%; height: 52%; }
+  .av-chip {
+    position: absolute; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 14px; white-space: nowrap;
+    background: rgba(255, 255, 255, .96); color: var(--text); box-shadow: 0 10px 26px rgba(0, 0, 0, .24); animation: av-bob 5s ease-in-out infinite;
   }
-  .av-note::after { content: ""; position: absolute; inset: 0; margin: auto; width: 15px; height: 15px; border-radius: 50%; border: 2px solid #2F9E5B; }
-  .av-note--1 { right: 6%; top: 10%; transform: rotate(14deg); animation-delay: -.6s; }
-  .av-note--2 { left: 2%; top: 46%; width: 58px; height: 32px; transform: rotate(-12deg); animation-delay: -2s; }
+  .av-chip b { display: block; font-size: var(--text-sm); font-weight: 700; color: var(--green-900); line-height: 1.2; }
+  .av-chip i { display: block; font-style: normal; font-size: var(--text-xs); color: var(--muted); line-height: 1.2; }
+  .av-chip-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--sage-100); color: var(--emerald-700); }
+  .av-chip-ico .icon { width: 1.1rem; height: 1.1rem; }
+  .av-chip--1 { left: -2%; top: 14%; animation-delay: -1s; }
+  .av-chip--2 { right: -4%; top: 44%; animation-delay: -2.4s; }
+  .av-chip--3 { left: 6%; bottom: 8%; animation-delay: -3.4s; }
 }
 @keyframes av-spin { to { transform: rotate(360deg); } }
 @keyframes av-bob { 50% { translate: 0 -12px; } }

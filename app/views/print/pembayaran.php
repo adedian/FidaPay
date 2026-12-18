@@ -31,7 +31,7 @@ $this->partial('partials/print_toolbar', [
                 <div><dt>Nama Santri</dt><dd>:</dd><dd class="v"><?= e($receipt['student']['name']) ?></dd></div>
                 <div><dt>NIS / ID</dt><dd>:</dd><dd class="v"><?= e($receipt['student']['nis'] ?: $receipt['student']['code']) ?></dd></div>
                 <div><dt>Jenjang / Kelas</dt><dd>:</dd><dd class="v"><?= e($receipt['jenjang'] . ' ' . $receipt['kelas']) ?></dd></div>
-                <?php if ($receipt['bank'] !== null): ?><div><dt>Rekening Sumber</dt><dd>:</dd><dd class="v"><?= e($receipt['bank']['name']) ?></dd></div><?php endif; ?>
+                <?php if ($receipt['bank'] !== null): ?><div><dt>Sumber Pembayaran</dt><dd>:</dd><dd class="v"><?= e(($receipt['bank']['type'] === 'kas' ? 'Kas — ' : 'Rekening — ') . $receipt['bank']['name']) ?></dd></div><?php endif; ?>
                 <?php if (!empty($receipt['notes'])): ?><div><dt>Keterangan</dt><dd>:</dd><dd class="v"><?= e($receipt['notes']) ?></dd></div><?php endif; ?>
             </dl>
 

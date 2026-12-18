@@ -18,18 +18,25 @@ $this->section('topbar'); ?>
     <section class="card mb-4">
         <div class="card-body">
             <div class="form-section form-section--stack">
-                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">1</span><div><h3>Rekening Sumber</h3><p>Hanya informasi pencatatan. Saldo rekening dan Cashflow tidak berubah.</p></div></div>
+                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">1</span><div><h3>Sumber Pembayaran</h3><p>Pilih diterima lewat <b>Kas</b> (tunai) atau <b>Rekening</b> bank. Hanya informasi pencatatan; tidak ada mutasi bank dan Cashflow tidak berubah.</p></div></div>
                 <div class="form-grid-3">
-                    <div class="field span-2" data-field="bank_account_id">
-                        <label class="label" for="f-bank">Rekening Sumber <span class="req" aria-hidden="true">*</span></label>
-                        <select class="select" id="f-bank" required>
-                            <option value="">— Pilih rekening —</option>
-                            <?php foreach ($initial['banks'] as $b): ?><option value="<?= (int) $b['id'] ?>"><?= e($b['label']) ?></option><?php endforeach; ?>
+                    <div class="field" data-field="source_type">
+                        <label class="label" for="f-type">Diterima Melalui <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" id="f-type">
+                            <option value="">— Pilih Kas / Rekening —</option>
+                            <option value="kas">Kas (tunai)</option>
+                            <option value="bank">Rekening (bank)</option>
                         </select>
-                        <?php if (!$initial['banks']): ?>
-                            <span class="hint is-keluar">Belum ada rekening aktif.
-                                <?php if ($initial['can_master']): ?><a class="cell-link" href="<?= e(url('/master-data') . '#rekening') ?>">Tambah di Master Data → Rekening</a><?php else: ?>Minta Super Admin menambahkannya di Master Data.<?php endif; ?></span>
-                        <?php endif; ?>
+                        <span class="field-error" id="err-source_type"></span>
+                    </div>
+                    <div class="field span-2" data-field="bank_account_id" id="f-bank-field" hidden>
+                        <label class="label" for="f-bank" id="f-bank-label">Rekening <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" id="f-bank">
+                            <option value="">— Pilih rekening —</option>
+                            <?php foreach ($initial['banks'] as $b): ?><option value="<?= (int) $b['id'] ?>" data-type="<?= e($b['type']) ?>"><?= e($b['label']) ?></option><?php endforeach; ?>
+                        </select>
+                        <span class="hint is-keluar" id="f-bank-empty" hidden>Belum ada sumber dana aktif untuk tipe ini.
+                            <?php if ($initial['can_master']): ?><a class="cell-link" href="<?= e(url('/master-data') . '#rekening') ?>">Tambah di Master Data → Kas &amp; Rekening</a><?php else: ?>Minta Super Admin menambahkannya di Master Data.<?php endif; ?></span>
                         <span class="field-error" id="err-bank_account_id"></span>
                     </div>
                 </div>
@@ -88,16 +95,20 @@ $this->section('topbar'); ?>
             <span class="pay-step-no" aria-hidden="true">4</span>
             <div><h2 id="det-title">DETAIL PEMBAYARAN</h2><div class="sub">Nominal terisi sebesar sisa tagihan; ubah bila santri membayar sebagian (cicilan).</div></div>
         </div>
-        <div class="table-wrap">
-            <table class="table table-stack pay-list">
+        <div class="table-wrap detail-scroll" id="det-scroll">
+            <table class="table pay-list">
                 <thead><tr>
-                    <th data-stack="title">Tagihan</th>
+                    <th>Tagihan</th>
                     <th class="num">Sisa Tagihan</th>
                     <th class="num">Nominal Dibayar</th>
                     <th class="num">Sisa Setelah Bayar</th>
+                    <th class="col-actions"><span class="sr-only">Aksi</span></th>
                 </tr></thead>
                 <tbody id="det-body"></tbody>
             </table>
+        </div>
+        <div class="empty empty--inline" id="det-empty" hidden>
+            <p class="muted">Belum ada tagihan di detail pembayaran. Tekan <b>Tambah</b> untuk memilih tagihan yang dibayar.</p>
         </div>
     </section>
 
@@ -140,5 +151,6 @@ $this->section('topbar'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
 <script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
+<script src="<?= e(asset('js/detail-nav.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-form.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

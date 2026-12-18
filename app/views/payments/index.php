@@ -23,7 +23,7 @@ $this->endSection(); ?>
         </div>
     </div>
     <div class="field">
-        <label class="label" for="f-bank">Rekening Sumber</label>
+        <label class="label" for="f-bank">Kas / Rekening</label>
         <select class="select" id="f-bank">
             <option value="">Semua</option>
             <?php foreach ($initial['banks'] as $b): ?><option value="<?= (int) $b['id'] ?>"><?= e($b['label']) ?></option><?php endforeach; ?>
