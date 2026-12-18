@@ -19,7 +19,6 @@ final class UserService
 {
     public const PER_PAGE = [10, 25, 50];
     public const ROLES    = ['super_admin' => 'Super Admin', 'super_admin2' => 'Super Admin 2', 'admin' => 'Admin', 'operator' => 'Operator'];
-    public const PASSWORD_MIN = 8;
 
     public static function filtersFromQuery(array $q): array
     {
@@ -256,12 +255,8 @@ final class UserService
         $pw = (string) ($in[$key] ?? '');
         if ($pw === '') {
             $errors[$key] = 'Kata sandi wajib diisi.';
-        } elseif (mb_strlen($pw) < self::PASSWORD_MIN) {
-            $errors[$key] = 'Kata sandi minimal ' . self::PASSWORD_MIN . ' karakter.';
         } elseif (strlen($pw) > 72) { // batas input bcrypt; lebih dari ini terpotong diam-diam
             $errors[$key] = 'Kata sandi maksimal 72 byte.';
-        } elseif (strtolower($pw) === $username) {
-            $errors[$key] = 'Kata sandi tidak boleh sama dengan username.';
         }
         return $pw;
     }

@@ -90,7 +90,7 @@ $this->section('actions'); ?>
                 <div class="field span-2" data-field="password" id="ud-pw-field">
                     <label class="label" for="ud-password">Kata Sandi <span class="req" aria-hidden="true">*</span></label>
                     <input class="input" type="password" id="ud-password" name="password" maxlength="72" autocomplete="new-password">
-                    <span class="hint">Minimal 8 karakter. Sampaikan kepada pengguna secara langsung.</span>
+                    <span class="hint">Bebas, tanpa batas minimal. Sampaikan kepada pengguna secara langsung.</span>
                     <span class="field-error" id="err-password"></span>
                 </div>
             </div>
@@ -114,7 +114,7 @@ $this->section('actions'); ?>
             <div class="field" data-field="password">
                 <label class="label" for="pw-password">Kata Sandi Baru <span class="req" aria-hidden="true">*</span></label>
                 <input class="input" type="password" id="pw-password" name="password" maxlength="72" autocomplete="new-password" required>
-                <span class="hint">Minimal 8 karakter. Sesi yang sedang berjalan tidak otomatis keluar.</span>
+                <span class="hint">Bebas, tanpa batas minimal. Sesi yang sedang berjalan tidak otomatis keluar.</span>
                 <span class="field-error" id="pw-err-password"></span>
             </div>
         </div>
