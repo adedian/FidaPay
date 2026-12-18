@@ -80,9 +80,9 @@ function initials(string $name): string
  * Item biasa: {label, icon, path, perm, ready, active}. Menu induk: {label, icon, id, children[], active, open}.
  * @return array<int, array{label:?string, items:array}>
  */
-function nav_groups(): array
+function nav_groups(?string $path = null): array
 {
-    $current = App\Core\Request::current()?->path() ?? '/';
+    $current = $path ?? App\Core\Request::current()?->path() ?? '/';
     $showPlanned = (bool) Config::get('app.show_planned_menu', false);
     $nav = (array) Config::get('navigation', []);
 
@@ -105,6 +105,9 @@ function nav_groups(): array
     foreach ($nav as $group) {
         $items = [];
         foreach ($group['items'] as $item) {
+            if (isset($item['feature']) && !feature_enabled((string) $item['feature'])) {
+                continue; // fitur dimatikan Super Admin: menu induk beserta submenunya tidak tampil untuk siapa pun
+            }
             if (isset($item['children'])) {
                 $kids = [];
                 foreach ($item['children'] as $child) {
@@ -146,6 +149,7 @@ function back_target(): ?array
         '#^/tabungan/santri/\d+$#'    => ['/tabungan', 'Riwayat Tabungan'],
         '#^/laporan/alumni$#'         => ['/laporan', 'Laporan Tabungan'],
         '#^/pembayaran/.+#'           => ['/pembayaran', 'Pembayaran'],
+        '#^/tagihan/.+#'              => ['/tagihan', 'Tagihan'],
         '#^/santri/kenaikan$#'        => ['/santri', 'Data Santri'],
     ];
     foreach ($rules as $re => $target) {
@@ -169,6 +173,12 @@ function nav_ready(string $path): bool
         }
     }
     return false;
+}
+
+/** Fitur yang bisa dimatikan Super Admin (Pengaturan), mis. feature_enabled('tabungan'). Berlaku untuk semua peran. */
+function feature_enabled(string $feature): bool
+{
+    return \App\Services\FeatureService::enabled($feature);
 }
 
 /** Pengguna yang sedang login (tanpa hash password) atau null. */

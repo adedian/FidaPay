@@ -12,12 +12,17 @@ return [
     ]],
     ['label' => 'Keuangan', 'items' => [
         // Menu induk (expand/collapse): 'children' = submenu; tampil bila minimal satu submenu boleh diakses.
-        ['label' => 'Tabungan', 'icon' => 'wallet', 'id' => 'tabungan', 'children' => [
+        // 'feature' = menu dapat dimatikan Super Admin lewat Pengaturan (berlaku global, semua peran)
+        ['label' => 'Tabungan', 'icon' => 'wallet', 'id' => 'tabungan', 'feature' => 'tabungan', 'children' => [
             ['label' => 'Tambah Tabungan',  'icon' => 'circle-plus',    'path' => '/tabungan/tambah', 'perm' => 'savings.create', 'ready' => true],
             ['label' => 'Riwayat Tabungan', 'icon' => 'history',        'path' => '/tabungan',        'perm' => 'savings.view',   'ready' => true],
             ['label' => 'Tabungan Alumni',  'icon' => 'graduation-cap', 'path' => '/tabungan/alumni', 'perm' => 'alumni.view',    'ready' => true],
         ]],
-        ['label' => 'Pembayaran', 'icon' => 'receipt', 'path' => '/pembayaran', 'perm' => 'payments.view', 'ready' => true],
+        // Tagihan = kewajiban yang dibuat; Pembayaran = uang yang diterima untuk mengurangi sisa tagihan
+        ['label' => 'Pembayaran', 'icon' => 'receipt', 'id' => 'pembayaran', 'children' => [
+            ['label' => 'Pembayaran', 'icon' => 'banknote',  'path' => '/pembayaran', 'perm' => 'payments.view', 'ready' => true],
+            ['label' => 'Tagihan',    'icon' => 'file-text', 'path' => '/tagihan',    'perm' => 'payments.view', 'ready' => true],
+        ]],
     ]],
     ['label' => 'Santri', 'items' => [
         ['label' => 'Data Santri',     'icon' => 'users',          'path' => '/santri',           'perm' => 'students.view',    'ready' => true],

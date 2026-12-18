@@ -8,9 +8,10 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\AuditLog;
-use App\Models\Payment;
+use App\Models\Receipt;
 use App\Models\Report;
 use App\Models\Student;
+use App\Services\FeatureService;
 use App\Services\PrintService;
 use App\Services\ReportService;
 
@@ -38,16 +39,16 @@ final class PrintController extends Controller
         ], 'layouts/print');
     }
 
-    /** GET /print/pembayaran/{id} — Bukti Pembayaran (satu transaksi: komponen + riwayat pembayaran) */
+    /** GET /print/pembayaran/{id} — Bukti Pembayaran (satu transaksi pembayaran beserta detail tagihan yang dibayar) */
     public function payment(Request $request, int $id): Response
     {
-        $payment = Payment::find($id);
-        if ($payment === null) {
+        $receipt = Receipt::find($id);
+        if ($receipt === null) {
             throw new HttpException(404);
         }
         $user = Auth::user();
         return $this->view('print/pembayaran', [
-            'payment' => $payment,
+            'receipt' => $receipt,
             'meta'    => !empty($request->query('meta')),
             'by'      => (string) $user['name'],
             'back'    => ['/pembayaran/' . $id, 'Detail Pembayaran'],
@@ -126,7 +127,7 @@ final class PrintController extends Controller
         $desc = null;
 
         if (preg_match('/^pembayaran:(\d+)$/', $ref, $m)) {
-            $pay = can('payments.view') ? Payment::find((int) $m[1]) : null;
+            $pay = can('payments.view') ? Receipt::find((int) $m[1]) : null;
             if ($pay !== null) {
                 AuditLog::record('Mencetak', 'Cetak', $pay['code'], 'Bukti Pembayaran — ' . $pay['student']['name'] . ' oleh ' . $user['name']);
                 return $this->success(null, 'Tercatat');
@@ -135,6 +136,9 @@ final class PrintController extends Controller
         }
         if (!can('savings.view')) {
             return $this->error('Anda tidak memiliki akses.', 403);
+        }
+        if ($ref !== 'laporan' && !FeatureService::enabled('tabungan')) { // rekap tabungan = dokumen menu Tabungan
+            return $this->error('Menu Tabungan sedang dinonaktifkan oleh Super Admin.', 403);
         }
 
         if (preg_match('/^santri:(\d+)$/', $ref, $m) && ($s = Student::find((int) $m[1])) !== null) {

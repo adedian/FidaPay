@@ -100,4 +100,31 @@
   });
 
   paint();
+
+  /* ---------- Saklar fitur (Menu Tabungan): tersimpan seketika di database & berlaku global ---------- */
+  var sw = $('#feat-tabungan');
+  if (sw) {
+    var fErr = $('#feat-error');
+    function paintFeature(on) {
+      sw.checked = on; $('#feat-state').textContent = on ? 'Aktif' : 'Nonaktif';
+      var b = $('#feat-badge'); b.textContent = on ? 'Aktif' : 'Nonaktif'; b.className = 'badge ' + (on ? 'badge-success' : 'badge-muted');
+    }
+    function saveFeature(on) {
+      fErr.hidden = true; sw.disabled = true;
+      return App.api('api/settings/features/tabungan', { method: 'PUT', data: { enabled: on } })
+        .then(function (res) { paintFeature(!!res.data.features.tabungan); App.toast('success', res.message); if (App.refreshNav) { App.refreshNav(true); } })
+        .catch(function (err) { paintFeature(!on); $('div', fErr).textContent = err.message; fErr.hidden = false; })
+        .then(function () { sw.disabled = false; });
+    }
+    sw.addEventListener('change', function () {
+      var on = sw.checked;
+      if (on) { saveFeature(true); return; }
+      paintFeature(true); // tampil ON sampai pengguna menyetujui
+      App.confirm({
+        title: 'Nonaktifkan Menu Tabungan?',
+        message: 'Menu Tabungan (Tambah Tabungan, Riwayat Tabungan, Tabungan Alumni) akan disembunyikan dan ditolak untuk SEMUA pengguna, termasuk Super Admin. Data tabungan tidak dihapus dan kembali saat diaktifkan lagi.',
+        confirmText: 'Nonaktifkan', tone: 'danger'
+      }).then(function (yes) { if (yes) { paintFeature(false); saveFeature(false); } });
+    });
+  }
 })();

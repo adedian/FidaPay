@@ -2,7 +2,7 @@
 /** @var array $initial  hasil SettingsService::current() */
 $this->set('title', 'Pengaturan');
 $this->set('heading', 'Pengaturan');
-$this->set('lead', 'Identitas lembaga yang tampil di sidebar dan halaman login.');
+$this->set('lead', 'Identitas lembaga dan pengaturan fitur yang berlaku untuk seluruh pengguna.');
 ?>
 <form class="card" id="settings-form" novalidate autocomplete="off">
     <div class="card-head">
@@ -39,6 +39,25 @@ $this->set('lead', 'Identitas lembaga yang tampil di sidebar dan halaman login.'
         <button type="submit" class="btn btn-primary" id="st-save"><?= icon('check') ?>Simpan</button>
     </div>
 </form>
+
+<section class="card mt-4" id="feature-card" aria-labelledby="feat-title">
+    <div class="card-head">
+        <div><h2 id="feat-title">Menu Tabungan</h2><div class="sub">Tampilkan atau sembunyikan menu Tabungan untuk semua pengguna</div></div>
+        <span class="badge <?= $initial['features']['tabungan'] ? 'badge-success' : 'badge-muted' ?>" id="feat-badge"><?= $initial['features']['tabungan'] ? 'Aktif' : 'Nonaktif' ?></span>
+    </div>
+    <div class="card-body stack">
+        <label class="switch" for="feat-tabungan">
+            <input type="checkbox" role="switch" id="feat-tabungan" data-feature="tabungan" <?= $initial['features']['tabungan'] ? 'checked' : '' ?> aria-describedby="feat-hint">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-text"><b id="feat-state"><?= $initial['features']['tabungan'] ? 'Aktif' : 'Nonaktif' ?></b><small>Berlaku langsung untuk Super Admin dan semua akun lain</small></span>
+        </label>
+        <ul class="feat-list" id="feat-hint">
+            <li><b>Aktif</b> — menu Tabungan beserta submenu Tambah Tabungan, Riwayat Tabungan, dan Tabungan Alumni tampil dan dapat dibuka sesuai hak akses masing-masing akun.</li>
+            <li><b>Nonaktif</b> — seluruh menu Tabungan disembunyikan dan halamannya ditolak walau alamatnya dibuka manual. Data tabungan <u>tidak dihapus</u>; kembali utuh saat diaktifkan lagi.</li>
+        </ul>
+        <div class="alert alert-danger" id="feat-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+    </div>
+</section>
 
 <script type="application/json" id="settings-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>

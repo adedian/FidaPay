@@ -6,6 +6,7 @@ namespace App\Core;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CanMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\FeatureMiddleware;
 use App\Middleware\GuestMiddleware;
 
 final class Application
@@ -24,6 +25,7 @@ final class Application
         $router->aliasMiddleware('auth', AuthMiddleware::class);
         $router->aliasMiddleware('guest', GuestMiddleware::class);
         $router->aliasMiddleware('can', CanMiddleware::class);
+        $router->aliasMiddleware('feature', FeatureMiddleware::class);
         $router->globalMiddleware(['csrf']); // aman secara default: semua POST/PUT/DELETE wajib token
 
         require BASE_PATH . '/routes/web.php';

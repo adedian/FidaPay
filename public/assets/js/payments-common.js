@@ -1,5 +1,5 @@
 /* ==========================================================================
-   App.Pay — pembantu bersama modul Pembayaran (daftar, form, detail)
+   App.Pay — pembantu bersama modul Tagihan & Pembayaran (daftar, form, detail)
      App.Pay.status(due, paid)         -> 'belum_bayar' | 'belum_lunas' | 'lunas'
      App.Pay.statusBadge(status)       -> <span class="badge ...">
      App.Pay.catBadge(category)        -> <span class="badge badge-outline">  (nama & warna dari Master Data)
@@ -21,7 +21,7 @@
   function typeOf(c) { return catInfo(c).type; }
   function catName(c) { return catInfo(c).name; }
   var STATUSES = {
-    belum_bayar: { label: 'Belum Bayar', cls: 'badge-keluar', icon: 'circle-x' },
+    belum_bayar: { label: 'Belum Dibayar', cls: 'badge-keluar', icon: 'circle-x' },
     belum_lunas: { label: 'Belum Lunas', cls: 'badge-gold', icon: 'triangle-alert' },
     lunas: { label: 'Lunas', cls: 'badge-success', icon: 'circle-check' }
   };

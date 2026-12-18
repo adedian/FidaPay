@@ -14,7 +14,7 @@ $this->section('topbar'); ?>
 <?php $this->endSection();
 
 $this->section('actions');
-if (can('savings.create') && nav_ready('/tabungan/tambah')): ?>
+if (can('savings.create') && nav_ready('/tabungan/tambah') && feature_enabled('tabungan')): ?>
     <a class="btn btn-primary" href="<?= e(url('/tabungan/tambah')) ?>"><?= icon('plus') ?>Tambah Tabungan</a>
 <?php endif;
 $this->endSection(); ?>
@@ -43,7 +43,7 @@ $this->endSection(); ?>
     </div>
 </div>
 
-<?php if (can('students.view') && can('savings.view')): ?>
+<?php if (can('students.view') && can('savings.view') && feature_enabled('tabungan')): ?>
 <section class="card dash-search" aria-labelledby="ds-title">
     <div class="dash-search-head">
         <span class="dash-search-badge"><?= icon('search') ?></span>
@@ -137,7 +137,7 @@ $this->endSection(); ?>
 <section class="card card-flush dash-block" aria-labelledby="recent-title">
     <div class="card-head">
         <div><h2 id="recent-title">Transaksi Terbaru</h2><div class="sub">10 transaksi terakhir yang dicatat</div></div>
-        <?php if (nav_ready('/tabungan')): ?>
+        <?php if (nav_ready('/tabungan') && feature_enabled('tabungan')): ?>
             <a class="btn btn-ghost btn-sm" href="<?= e(url('/tabungan')) ?>">Lihat semua<?= icon('chevron-right') ?></a>
         <?php endif; ?>
     </div>

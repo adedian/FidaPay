@@ -27,9 +27,12 @@
 
   /** Tautan nama santri ke halaman Detail Tabungan (teks lewat textContent). */
   App.studentLink = function (id, name, cls) {
+    if (!App.tabunganOn()) { var s = document.createElement("span"); s.className = cls || ""; s.textContent = name; return s; } // menu Tabungan dimatikan: tanpa tautan
     var a = document.createElement("a"); a.className = "cell-link" + (cls ? " " + cls : "");
     a.href = App.url("tabungan/santri/" + id); a.textContent = name; return a;
   };
+  /** Menu Tabungan sedang aktif? (pengaturan global Super Admin; dibaca dari atribut <body>) */
+  App.tabunganOn = function () { return document.body.getAttribute('data-feature-tabungan') !== '0'; };
   App.icon = icon;
   function icon(name) {
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -269,7 +272,7 @@
     toggles.forEach(function (t) { t.addEventListener('click', function () { set(!sb.classList.contains('is-open')); }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sb.classList.contains('is-open')) { set(false); var b = $('.menu-btn'); if (b) { b.focus(); } } });
     mq.addEventListener('change', function () { set(false); });
-    $$('.nav-link', sb).forEach(function (a) { a.addEventListener('click', function () { if (mq.matches) { set(false); } }); });
+    sb.addEventListener('click', function (e) { if (mq.matches && e.target.closest && e.target.closest('a.nav-link')) { set(false); } });
   }
 
   /* ---------- Menu induk sidebar (expand/collapse; pilihan pengguna diingat di perangkat ini) ---------- */
@@ -283,6 +286,7 @@
       group.classList.toggle('is-open', open);
       var btn = $('[data-nav-toggle]', group); if (btn) { btn.setAttribute('aria-expanded', String(open)); }
     }
+    App.initNavGroups = initNavGroups;
     $$('[data-nav-group]').forEach(function (g) {
       var id = g.getAttribute('data-nav-group');
       // Grup yang berisi halaman aktif selalu terbuka saat dimuat; selain itu ikuti pilihan terakhir pengguna
@@ -294,6 +298,51 @@
         closed = closed.filter(function (x) { return x !== id; }); if (!open) { closed.push(id); } save();
       });
     });
+  }
+
+  /* ---------- Sidebar mengikuti pengaturan fitur (global) ----------
+     Pengaturan "Menu Tabungan" diubah Super Admin -> semua pengguna yang sedang membuka aplikasi ikut berubah tanpa logout:
+     polling ringan; bila status berbeda dari yang tampil, sidebar diganti dengan versi terkini dari server. Bila halaman
+     yang sedang dibuka ikut ditutup (halaman Tabungan), pengguna dialihkan ke Dashboard. */
+  var featureBusy = false;
+  App.refreshNav = function (silent) {
+    if (featureBusy) { return Promise.resolve(); }
+    featureBusy = true;
+    return App.api('api/nav?path=' + encodeURIComponent(location.pathname.replace(App.baseUrl, '') || '/'), { headers: { 'X-Background-Poll': '1' } })
+      .then(function (res) {
+        var nav = $('#sidebar-nav'); if (!nav) { return; }
+        var wasOn = App.tabunganOn(), isOn = !!res.data.features.tabungan;
+        nav.innerHTML = res.data.html; // HTML dari server (semua nilai sudah di-escape di sisi server)
+        document.body.setAttribute('data-feature-tabungan', isOn ? '1' : '0');
+        if (App.initNavGroups) { App.initNavGroups(); }
+        if (silent === true) { return; } // halaman yang memicu perubahan sudah menampilkan notifikasinya sendiri
+        if (wasOn && !isOn) {
+          var p = location.pathname.replace(App.baseUrl, '');
+          if (/^\/(tabungan|print\/rekap)(\/|$)/.test(p)) {
+            App.toast('warning', 'Menu Tabungan dinonaktifkan oleh Super Admin.');
+            setTimeout(function () { location.href = App.url('dashboard'); }, 1200);
+          } else { App.toast('warning', 'Menu Tabungan dinonaktifkan oleh Super Admin.'); }
+        } else if (!wasOn && isOn) { App.toast('success', 'Menu Tabungan diaktifkan.'); }
+      })
+      .catch(function () { /* diam: dicoba lagi pada polling berikutnya */ })
+      .then(function () { featureBusy = false; });
+  };
+  function initFeatureWatch() {
+    if (!$('#sidebar-nav')) { return; }
+    var timer = null;
+    function tick() {
+      if (document.hidden) { schedule(); return; }
+      App.api('api/sync?scopes=settings', { headers: { 'X-Background-Poll': '1' } })
+        .then(function (res) {
+          var on = !!(res.data.features && res.data.features.tabungan);
+          if (on !== App.tabunganOn()) { return App.refreshNav(); }
+        })
+        .catch(function () { /* abaikan */ })
+        .then(schedule);
+    }
+    function schedule() { clearTimeout(timer); timer = setTimeout(tick, Math.max(8000, App.syncInterval * 2)); }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearTimeout(timer); tick(); } });
+    schedule();
   }
 
   /* ---------- Dropdown ---------- */
@@ -361,7 +410,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    initSidebar(); initNavGroups(); initDropdowns(); initForms(); initFlash(); initBack();
+    initSidebar(); initNavGroups(); initDropdowns(); initForms(); initFlash(); initBack(); initFeatureWatch();
     $$('input[data-money]').forEach(bindMoney);
     $$('select[data-bind-label]').forEach(bindLabel);
   });

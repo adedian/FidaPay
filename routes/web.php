@@ -4,8 +4,10 @@ declare(strict_types=1);
 use App\Controllers\AlumniController;
 use App\Controllers\AuditController;
 use App\Controllers\AuthController;
+use App\Controllers\BankAccountController;
 use App\Controllers\DashboardController;
 use App\Controllers\HomeController;
+use App\Controllers\InvoiceController;
 use App\Controllers\MasterDataController;
 use App\Controllers\PaymentController;
 use App\Controllers\PrintController;
@@ -36,6 +38,7 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/api/dashboard/activity', [DashboardController::class, 'activity'], ['can:dashboard.view']);
     $router->get('/api/dashboard/classes', [DashboardController::class, 'classes'], ['can:dashboard.view']);
     $router->get('/api/sync', [SyncController::class, 'check']);
+    $router->get('/api/nav', [SyncController::class, 'nav']); // sidebar terkini (mengikuti pengaturan fitur)
 
     // Audit log
     $router->get('/audit', [AuditController::class, 'index'], ['can:audit.view']);
@@ -44,6 +47,7 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Pengaturan (Super Admin)
     $router->get('/pengaturan', [SettingsController::class, 'index'], ['can:settings.manage']);
     $router->put('/api/settings', [SettingsController::class, 'update'], ['can:settings.manage']);
+    $router->put('/api/settings/features/{feature}', [SettingsController::class, 'feature'], ['can:settings.manage']); // ON/OFF fitur global (mis. Menu Tabungan)
 
     // Master Data (Super Admin): tarif santri, kategori pembayaran, jenis/nama item
     $router->get('/master-data', [MasterDataController::class, 'index'], ['can:master.manage']);
@@ -62,6 +66,9 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->delete('/api/master/levels/{id:int}', [MasterDataController::class, 'destroyLevel'], ['can:master.manage']);
     $router->post('/api/master/classes', [MasterDataController::class, 'saveClass'], ['can:master.manage']);
     $router->delete('/api/master/classes/{id:int}', [MasterDataController::class, 'destroyClass'], ['can:master.manage']);
+    $router->post('/api/master/accounts', [BankAccountController::class, 'store'], ['can:master.manage']);
+    $router->put('/api/master/accounts/{id:int}', [BankAccountController::class, 'update'], ['can:master.manage']);
+    $router->delete('/api/master/accounts/{id:int}', [BankAccountController::class, 'destroy'], ['can:master.manage']);
     $router->post('/api/master/years', [MasterDataController::class, 'storeYear'], ['can:master.manage']);
     $router->put('/api/master/years/{id:int}', [MasterDataController::class, 'updateYear'], ['can:master.manage']);
     $router->put('/api/master/years/{id:int}/activate', [MasterDataController::class, 'activateYear'], ['can:master.manage']);
@@ -77,8 +84,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
 
     // Cetak
     $router->get('/print/pembayaran/{id:int}', [PrintController::class, 'payment'], ['can:payments.view']);
-    $router->get('/print/rekap/{id:int}', [PrintController::class, 'rekap'], ['can:savings.view']);
-    $router->get('/print/rekap', [PrintController::class, 'batch'], ['can:students.view', 'can:savings.view']);
+    $router->get('/print/rekap/{id:int}', [PrintController::class, 'rekap'], ['feature:tabungan', 'can:savings.view']);
+    $router->get('/print/rekap', [PrintController::class, 'batch'], ['feature:tabungan', 'can:students.view', 'can:savings.view']);
     $router->get('/print/laporan', [PrintController::class, 'laporan'], ['can:reports.view']);
     $router->post('/api/print/log', [PrintController::class, 'log']); // izin diperiksa per jenis referensi di controller
 
@@ -88,32 +95,40 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/api/reports/summary', [ReportController::class, 'summary'], ['can:reports.view']);
     $router->get('/api/reports/students', [ReportController::class, 'students'], ['can:reports.view']);
 
-    // Tabungan
-    $router->get('/tabungan/tambah', [SavingsController::class, 'create'], ['can:savings.create']);
-    $router->post('/api/savings/create', [SavingsController::class, 'store'], ['can:savings.create']);
-    $router->get('/tabungan', [SavingsController::class, 'index'], ['can:savings.view']);
-    $router->get('/tabungan/santri/{id:int}', [SavingsController::class, 'student'], ['can:savings.view']);
-    $router->get('/api/savings/student/{id:int}', [SavingsController::class, 'studentProfile'], ['can:savings.view']);
-    $router->get('/api/savings/list', [SavingsController::class, 'list'], ['can:savings.view']);
-    $router->put('/api/savings/{id:int}', [SavingsController::class, 'update'], ['can:savings.edit']);
-    $router->delete('/api/savings/{id:int}', [SavingsController::class, 'destroy'], ['can:savings.delete']);
-    $router->post('/api/savings/bulk-delete', [SavingsController::class, 'bulkDestroy'], ['can:savings.delete']);
-    $router->get('/api/savings/balance', [SavingsController::class, 'balance'], ['can:savings.view']);
-    $router->get('/api/savings/recent', [SavingsController::class, 'recent'], ['can:savings.view']);
+    // Tabungan — seluruh rute dikunci oleh pengaturan "Menu Tabungan" (feature:tabungan): bila OFF, semua peran ditolak (403)
+    $router->get('/tabungan/tambah', [SavingsController::class, 'create'], ['feature:tabungan', 'can:savings.create']);
+    $router->post('/api/savings/create', [SavingsController::class, 'store'], ['feature:tabungan', 'can:savings.create']);
+    $router->get('/tabungan', [SavingsController::class, 'index'], ['feature:tabungan', 'can:savings.view']);
+    $router->get('/tabungan/santri/{id:int}', [SavingsController::class, 'student'], ['feature:tabungan', 'can:savings.view']);
+    $router->get('/api/savings/student/{id:int}', [SavingsController::class, 'studentProfile'], ['feature:tabungan', 'can:savings.view']);
+    $router->get('/api/savings/list', [SavingsController::class, 'list'], ['feature:tabungan', 'can:savings.view']);
+    $router->put('/api/savings/{id:int}', [SavingsController::class, 'update'], ['feature:tabungan', 'can:savings.edit']);
+    $router->delete('/api/savings/{id:int}', [SavingsController::class, 'destroy'], ['feature:tabungan', 'can:savings.delete']);
+    $router->post('/api/savings/bulk-delete', [SavingsController::class, 'bulkDestroy'], ['feature:tabungan', 'can:savings.delete']);
+    $router->get('/api/savings/balance', [SavingsController::class, 'balance'], ['feature:tabungan', 'can:savings.view']);
+    $router->get('/api/savings/recent', [SavingsController::class, 'recent'], ['feature:tabungan', 'can:savings.view']);
 
-    // Pembayaran (SPP, Antar Jemput, Lain-lain)
+    // Tagihan: kewajiban pembayaran santri (tidak ada mutasi uang di sini)
+    $router->get('/tagihan', [InvoiceController::class, 'index'], ['can:payments.view']);
+    $router->get('/tagihan/tambah', [InvoiceController::class, 'create'], ['can:payments.create']);
+    $router->get('/tagihan/{id:int}', [InvoiceController::class, 'show'], ['can:payments.view']);
+    $router->get('/tagihan/{id:int}/ubah', [InvoiceController::class, 'edit'], ['can:payments.edit']);
+    $router->get('/api/invoices/list', [InvoiceController::class, 'list'], ['can:payments.view']);
+    $router->get('/api/invoices/student/{id:int}', [InvoiceController::class, 'studentSnapshot'], ['can:payments.view']);
+    $router->get('/api/invoices/{id:int}', [InvoiceController::class, 'get'], ['can:payments.view']);
+    $router->post('/api/invoices', [InvoiceController::class, 'store'], ['can:payments.create']);
+    $router->put('/api/invoices/{id:int}', [InvoiceController::class, 'update'], ['can:payments.edit']);
+    $router->delete('/api/invoices/{id:int}', [InvoiceController::class, 'destroy'], ['can:payments.delete']);
+
+    // Pembayaran: uang yang diterima dari santri; mengurangi sisa tagihan. Rekening sumber hanya informasi (tanpa saldo/mutasi)
     $router->get('/pembayaran', [PaymentController::class, 'index'], ['can:payments.view']);
     $router->get('/pembayaran/tambah', [PaymentController::class, 'create'], ['can:payments.create']);
     $router->get('/pembayaran/{id:int}', [PaymentController::class, 'show'], ['can:payments.view']);
-    $router->get('/pembayaran/{id:int}/ubah', [PaymentController::class, 'edit'], ['can:payments.edit']);
     $router->get('/api/payments/list', [PaymentController::class, 'list'], ['can:payments.view']);
-    $router->get('/api/payments/student/{id:int}', [PaymentController::class, 'studentSnapshot'], ['can:payments.view']);
+    $router->get('/api/payments/outstanding/{studentId:int}', [PaymentController::class, 'outstanding'], ['can:payments.view']);
     $router->get('/api/payments/{id:int}', [PaymentController::class, 'get'], ['can:payments.view']);
     $router->post('/api/payments', [PaymentController::class, 'store'], ['can:payments.create']);
-    $router->put('/api/payments/{id:int}', [PaymentController::class, 'update'], ['can:payments.edit']);
-    $router->delete('/api/payments/{id:int}', [PaymentController::class, 'destroy'], ['can:payments.delete']);
-    $router->post('/api/payments/items/{id:int}/installments', [PaymentController::class, 'addInstallment'], ['can:payments.create']);
-    $router->delete('/api/payments/installments/{id:int}', [PaymentController::class, 'deleteInstallment'], ['can:payments.delete']);
+    $router->post('/api/payments/{id:int}/void', [PaymentController::class, 'void'], ['can:payments.delete']);
 
     // Kenaikan kelas (Admin ke atas)
     $router->get('/santri/kenaikan', [PromotionController::class, 'index'], ['can:promotions.manage']);
@@ -121,8 +136,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/api/promotions', [PromotionController::class, 'process'], ['can:promotions.manage']);
 
     // Tabungan alumni & rekap alumni
-    $router->get('/tabungan/alumni', [AlumniController::class, 'index'], ['can:alumni.view']);
-    $router->get('/tabungan/alumni/{id:int}', [AlumniController::class, 'show'], ['can:alumni.view', 'can:savings.view']);
+    $router->get('/tabungan/alumni', [AlumniController::class, 'index'], ['feature:tabungan', 'can:alumni.view']);
+    $router->get('/tabungan/alumni/{id:int}', [AlumniController::class, 'show'], ['feature:tabungan', 'can:alumni.view', 'can:savings.view']);
     $router->get('/laporan/alumni', [AlumniController::class, 'rekap'], ['can:alumni.view']);
     $router->get('/api/alumni', [AlumniController::class, 'list'], ['can:alumni.view']);
 

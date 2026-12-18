@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Models\PaymentPreset;
 use App\Models\SyncState;
+use App\Services\BankAccountService;
 use App\Services\MasterDataService;
 
 /** Master Data — khusus Super Admin (izin master.manage di setiap rute). */
@@ -17,7 +18,7 @@ final class MasterDataController extends Controller
     /** GET /master-data */
     public function index(Request $request): Response
     {
-        return $this->view('master/index', ['initial' => MasterDataService::overview($request->query())]);
+        return $this->view('master/index', ['initial' => MasterDataService::overview($request->query()) + ['accounts' => BankAccountService::snapshot()]]);
     }
 
     /** GET /api/master/fees — grid tarif santri (cari/filter/paginasi; polling realtime juga memakai ini) */

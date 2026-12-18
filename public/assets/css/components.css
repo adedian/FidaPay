@@ -1042,3 +1042,32 @@ tr.is-muted .cell-main { color: var(--text-2); }
 /* Pratinjau kelas pada dialog Jenjang */
 .lv-preview { padding: var(--space-3); background: var(--sage-50); border-radius: var(--radius); font-size: var(--text-sm); color: var(--text-2); }
 .lv-preview:empty { display: none; }
+
+/* ---------- Saklar ON/OFF (Pengaturan fitur) ---------- */
+.switch { display: inline-flex; align-items: center; gap: var(--space-3); cursor: pointer; min-height: 2.75rem; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track { position: relative; flex: none; width: 3rem; height: 1.75rem; border-radius: var(--radius-pill); background: var(--line-strong); transition: background var(--dur) var(--ease); }
+.switch-thumb { position: absolute; top: 3px; left: 3px; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); transition: transform var(--dur) var(--ease); }
+.switch input:checked + .switch-track { background: var(--green-800); }
+.switch input:checked + .switch-track .switch-thumb { transform: translateX(1.25rem); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--green-800); outline-offset: 3px; }
+.switch input:disabled + .switch-track { opacity: .6; }
+.switch-text { display: grid; gap: 2px; }
+.switch-text b { font-size: var(--text-md); }
+.switch-text small { color: var(--muted); font-size: var(--text-sm); }
+.feat-list { margin: 0; padding-left: 1.1rem; color: var(--text-2); font-size: var(--text-base); display: grid; gap: var(--space-2); }
+@media (prefers-reduced-motion: reduce) { .switch-track, .switch-thumb { transition: none; } }
+
+/* Nominal pembayaran yang dibatalkan: dicoret agar tidak terbaca sebagai uang masuk */
+.is-strike { text-decoration: line-through; color: var(--muted); }
+
+/* Form Pembayaran: ringkasan 5 kolom, kolom centang, input nominal pada tabel detail */
+.pay-summary--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pay-check { width: 40px; text-align: center; }
+.table-stack.pay-list td.pay-check { order: -2; grid-column: 1 / -1; padding-bottom: var(--space-2); text-align: left; }
+.table input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green-700); cursor: pointer; }
+.pay-amount { min-width: 150px; text-align: right; }
+.pay-amount.is-over { border-color: var(--danger-700); }
+.mx-4 { margin-left: var(--space-4); margin-right: var(--space-4); }
+@media (max-width: 1100px) { .pay-summary--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pay-summary--5 { grid-template-columns: minmax(0, 1fr); } .pay-amount { min-width: 0; width: 100%; } }

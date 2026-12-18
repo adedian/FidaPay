@@ -1,8 +1,8 @@
 <?php
-/** @var array $initial  hasil PaymentService::listing() + can_create/edit/delete, months, today, categories, statuses */
+/** @var array $initial hasil ReceiptService::listing() + can_create/can_void, today, categories, banks, statuses */
 $this->set('title', 'Pembayaran');
 $this->set('heading', 'Pembayaran');
-$this->set('lead', 'Pembayaran SPP, antar jemput, dan lain-lain. Satu transaksi dapat memuat beberapa komponen dan dibayar bertahap.');
+$this->set('lead', 'Riwayat uang yang diterima dari santri. Setiap pembayaran mengurangi sisa tagihan; rekening sumber hanya informasi pencatatan.');
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
@@ -23,17 +23,17 @@ $this->endSection(); ?>
         </div>
     </div>
     <div class="field">
-        <label class="label" for="f-category">Kategori</label>
-        <select class="select" id="f-category">
+        <label class="label" for="f-bank">Rekening Sumber</label>
+        <select class="select" id="f-bank">
             <option value="">Semua</option>
-            <?php foreach ($initial['categories'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
+            <?php foreach ($initial['banks'] as $b): ?><option value="<?= (int) $b['id'] ?>"><?= e($b['label']) ?></option><?php endforeach; ?>
         </select>
     </div>
     <div class="field">
-        <label class="label" for="f-status">Status</label>
-        <select class="select" id="f-status">
+        <label class="label" for="f-category">Kategori Tagihan</label>
+        <select class="select" id="f-category">
             <option value="">Semua</option>
-            <?php foreach ($initial['statuses'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
+            <?php foreach ($initial['categories'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
         </select>
     </div>
     <button type="button" class="btn btn-secondary toolbar-toggle" id="f-toggle" aria-expanded="false" aria-controls="f-more">
@@ -41,15 +41,11 @@ $this->endSection(); ?>
     </button>
     <div class="toolbar-more" id="f-more">
     <div class="field">
-        <label class="label" for="f-month">Periode — Bulan</label>
-        <select class="select" id="f-month">
+        <label class="label" for="f-status">Status</label>
+        <select class="select" id="f-status">
             <option value="">Semua</option>
-            <?php foreach ($initial['months'] as $n => $b): ?><option value="<?= $n ?>"><?= e($b) ?></option><?php endforeach; ?>
+            <?php foreach ($initial['statuses'] as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
         </select>
-    </div>
-    <div class="field">
-        <label class="label" for="f-year">Periode — Tahun</label>
-        <select class="select" id="f-year"><option value="">Semua</option></select>
     </div>
     <div class="field">
         <label class="label" for="f-from">Tanggal dari</label>
@@ -70,25 +66,23 @@ $this->endSection(); ?>
     </div>
 </form>
 
-<div class="grid grid-4 hist-stats" aria-label="Ringkasan sesuai filter">
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('receipt') ?>Transaksi</div><div class="stat-value" id="s-count">0</div></div>
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('file-text') ?>Total Tagihan</div><div class="stat-value" id="s-due"></div></div>
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('arrow-down-left') ?>Total Dibayarkan</div><div class="stat-value is-masuk" id="s-paid"></div></div>
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('wallet') ?>Sisa Pembayaran</div><div class="stat-value" id="s-sisa"></div></div>
+<div class="grid grid-3 hist-stats" aria-label="Ringkasan sesuai filter">
+    <div class="stat stat--compact"><div class="stat-label"><?= icon('receipt') ?>Transaksi Berhasil</div><div class="stat-value" id="s-count">0</div></div>
+    <div class="stat stat--compact"><div class="stat-label"><?= icon('arrow-down-left') ?>Total Diterima</div><div class="stat-value is-masuk" id="s-amount"></div></div>
+    <div class="stat stat--compact"><div class="stat-label"><?= icon('circle-x') ?>Dibatalkan</div><div class="stat-value" id="s-voided">0</div></div>
 </div>
 
-<section class="card card-flush mt-4" aria-label="Daftar transaksi pembayaran">
+<section class="card card-flush mt-4" aria-label="Riwayat pembayaran">
     <div class="table-wrap" id="table-wrap">
         <table class="table table-stack pay-list">
             <thead id="thead"><tr>
-                <th data-sort="code" data-stack="title">Nomor</th>
+                <th data-sort="code" data-stack="title">Nomor Transaksi</th>
                 <th data-sort="date">Tanggal</th>
                 <th data-sort="name">Nama Santri</th>
-                <th>NIS / ID</th>
-                <th>Kategori</th>
-                <th data-sort="due" class="num">Total Tagihan</th>
-                <th data-sort="paid" class="num">Dibayarkan</th>
-                <th data-sort="sisa" class="num">Sisa</th>
+                <th>NIS</th>
+                <th>Rekening Sumber</th>
+                <th data-sort="total" class="num">Total Pembayaran</th>
+                <th data-stack="full">Keterangan</th>
                 <th>Status</th>
                 <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
             </tr></thead>
@@ -97,8 +91,8 @@ $this->endSection(); ?>
     </div>
     <div class="empty" id="empty" hidden>
         <div class="empty-icon"><?= icon('inbox') ?></div>
-        <h3 id="empty-title">Belum ada transaksi pembayaran</h3>
-        <p id="empty-text">Catat pembayaran SPP, antar jemput, atau pembayaran lain untuk santri.</p>
+        <h3 id="empty-title">Belum ada pembayaran</h3>
+        <p id="empty-text">Catat pembayaran santri untuk satu atau beberapa tagihan sekaligus.</p>
         <?php if ($initial['can_create']): ?><a class="btn btn-primary" id="empty-cta" href="<?= e(url('/pembayaran/tambah')) ?>"><?= icon('plus') ?>Tambah Pembayaran</a><?php endif; ?>
     </div>
     <div class="pagination" id="pager"></div>

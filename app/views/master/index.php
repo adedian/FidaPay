@@ -5,7 +5,7 @@
  */
 $this->set('title', 'Master Data');
 $this->set('heading', 'Master Data');
-$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, kelas, dan tahun ajaran. Hanya Super Admin yang dapat membuka halaman ini.');
+$this->set('lead', 'Data acuan yang dipakai di seluruh sistem: tarif tagihan santri, kategori pembayaran, jenis/nama item, jenjang, kelas, tahun ajaran, dan rekening sumber pembayaran. Hanya Super Admin yang dapat membuka halaman ini.');
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
@@ -18,6 +18,7 @@ $tabs = [
     'jenjang'  => ['Jenjang',             'graduation-cap'],
     'kelas'    => ['Kelas',               'users'],
     'tahun'    => ['Tahun Ajaran',        'calendar'],
+    'rekening' => ['Rekening',            'banknote'],
     'lain'     => ['Data Lainnya',        'layers'],
 ];
 $links = [
@@ -238,6 +239,30 @@ $links = [
                     <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
                 </tr></thead>
                 <tbody id="cl-tbody"></tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+<!-- ============ Rekening ============ -->
+<section class="tab-panel" id="panel-rekening" role="tabpanel" aria-labelledby="tab-rekening" hidden>
+    <div class="alert alert-warning" id="ac-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel rekening belum tersedia di database ini. Jalankan migrasi <b>008_tagihan_pembayaran_rekening</b> terlebih dahulu.</div></div>
+    <div class="cluster-between master-bar">
+        <p class="muted master-bar-text">Daftar rekening yang dipilih sebagai <b>Rekening Sumber</b> saat mencatat Pembayaran. Hanya informasi pencatatan: rekening di sini <b>tidak punya saldo</b>, tidak membuat mutasi bank, dan tidak terhubung ke Cashflow. Rekening yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
+        <button type="button" class="btn btn-primary" id="ac-add"><?= icon('plus') ?>Tambah Rekening</button>
+    </div>
+    <section class="card card-flush" aria-label="Daftar rekening">
+        <div class="table-wrap">
+            <table class="table table-stack">
+                <thead><tr>
+                    <th data-stack="title">Nama Rekening</th>
+                    <th>Bank &amp; No. Rekening</th>
+                    <th>Atas Nama</th>
+                    <th class="num">Pembayaran</th>
+                    <th>Status</th>
+                    <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
+                </tr></thead>
+                <tbody id="ac-tbody"></tbody>
             </table>
         </div>
     </section>
@@ -515,6 +540,50 @@ $links = [
     </form>
 </dialog>
 
+<!-- ============ Dialog: rekening ============ -->
+<dialog class="modal" id="ac-dialog" aria-labelledby="acd-title">
+    <form id="ac-form" novalidate autocomplete="off">
+        <div class="modal-head">
+            <span class="modal-icon" aria-hidden="true"><?= icon('banknote') ?></span>
+            <h2 id="acd-title">Tambah Rekening</h2>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-danger" id="acd-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+            <div class="form-grid">
+                <div class="field span-2" data-field="name">
+                    <label class="label" for="acd-name">Nama Rekening <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="acd-name" name="name" maxlength="80" placeholder="Mis. BSI Operasional">
+                    <span class="field-error" id="acd-err-name"></span>
+                </div>
+                <div class="field" data-field="bank_name">
+                    <label class="label" for="acd-bank">Bank</label>
+                    <input class="input" id="acd-bank" name="bank_name" maxlength="60" placeholder="Mis. BSI">
+                    <span class="field-error" id="acd-err-bank_name"></span>
+                </div>
+                <div class="field" data-field="account_number">
+                    <label class="label" for="acd-number">No. Rekening</label>
+                    <input class="input" id="acd-number" name="account_number" maxlength="40" inputmode="numeric" placeholder="Opsional">
+                    <span class="field-error" id="acd-err-account_number"></span>
+                </div>
+                <div class="field span-2" data-field="account_holder">
+                    <label class="label" for="acd-holder">Atas Nama</label>
+                    <input class="input" id="acd-holder" name="account_holder" maxlength="100" placeholder="Opsional">
+                    <span class="field-error" id="acd-err-account_holder"></span>
+                </div>
+                <div class="field span-2" data-field="is_active">
+                    <label class="label" for="acd-status">Status</label>
+                    <select class="select" id="acd-status" name="is_active"><option value="1">Aktif — dapat dipilih di Pembayaran</option><option value="0">Nonaktif — disembunyikan dari pilihan baru</option></select>
+                    <span class="field-error" id="acd-err-is_active"></span>
+                </div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" id="acd-cancel">Batal</button>
+            <button type="submit" class="btn btn-primary" id="acd-save">Simpan</button>
+        </div>
+    </form>
+</dialog>
+
 <!-- ============ Dialog: tahun ajaran ============ -->
 <dialog class="modal" id="ay-dialog" aria-labelledby="ayd-title">
     <form id="ay-form" novalidate autocomplete="off">
@@ -558,4 +627,5 @@ $links = [
 <script src="<?= e(asset('js/fees-ui.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-academic.js')) ?>" defer></script>
+<script src="<?= e(asset('js/master-accounts.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

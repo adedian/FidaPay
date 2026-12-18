@@ -255,6 +255,7 @@ CREATE TABLE IF NOT EXISTS `payment_items` (
   `description`  VARCHAR(150) NULL COMMENT 'jenis antar jemput / nama pembayaran lain-lain',
   `notes`        VARCHAR(255) NULL,
   `amount_due`   BIGINT UNSIGNED NOT NULL COMMENT 'nominal tagihan (rupiah)',
+  `due_date`     DATE NULL COMMENT 'jatuh tempo tagihan',
   `dup_key`      VARCHAR(100) NULL COMMENT 'kunci anti-duplikasi tagihan (SPP/antar jemput); NULL bila dihapus atau kategori lain-lain',
   `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -268,9 +269,61 @@ CREATE TABLE IF NOT EXISTS `payment_items` (
   CONSTRAINT `fk_pitem_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- Pembayaran & Master Rekening (Migrasi 008): transaksi pembayaran memuat detail (payment_installments.receipt_id)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `bank_accounts` (
+  `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name`           VARCHAR(80)  NOT NULL COMMENT 'nama rekening / label yang dipilih di form (mis. BSI Operasional)',
+  `bank_name`      VARCHAR(60)  NULL,
+  `account_number` VARCHAR(40)  NULL,
+  `account_holder` VARCHAR(100) NULL,
+  `is_active`      TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_bank_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `payment_receipts` (
+  `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `receipt_code`    VARCHAR(25) NOT NULL COMMENT 'BYR-YYYYMMDD-NNNN',
+  `student_id`      INT UNSIGNED NOT NULL,
+  `bank_account_id` INT UNSIGNED NULL COMMENT 'rekening sumber (informasi saja); NULL = pembayaran lama sebelum ada rekening',
+  `receipt_date`    DATE NOT NULL,
+  `total_amount`    BIGINT UNSIGNED NOT NULL COMMENT 'jumlah seluruh detail (rupiah)',
+  `jenjang`         VARCHAR(10) NOT NULL COMMENT 'snapshot saat transaksi dibuat',
+  `kelas`           VARCHAR(20) NOT NULL COMMENT 'snapshot saat transaksi dibuat',
+  `notes`           VARCHAR(255) NULL,
+  `request_key`     VARCHAR(64) NULL COMMENT 'token sekali pakai dari form: mencegah transaksi ganda saat klik dua kali',
+  `created_by`      INT UNSIGNED NOT NULL,
+  `created_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `voided_at`       DATETIME NULL COMMENT 'terisi = dibatalkan (detailnya ikut dibatalkan, riwayat tetap ada)',
+  `voided_by`       INT UNSIGNED NULL,
+  `void_reason`     VARCHAR(255) NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_receipt_code` (`receipt_code`),
+  UNIQUE KEY `uq_receipt_key` (`request_key`),
+  KEY `idx_receipt_student` (`student_id`,`receipt_date`,`id`),
+  KEY `idx_receipt_date` (`receipt_date`),
+  KEY `idx_receipt_bank` (`bank_account_id`),
+  KEY `idx_receipt_voided` (`voided_at`),
+  CONSTRAINT `chk_receipt_total` CHECK (`total_amount` > 0),
+  CONSTRAINT `fk_receipt_student`    FOREIGN KEY (`student_id`)      REFERENCES `students` (`id`)      ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT `fk_receipt_bank`       FOREIGN KEY (`bank_account_id`) REFERENCES `bank_accounts` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT `fk_receipt_created_by` FOREIGN KEY (`created_by`)      REFERENCES `users` (`id`)         ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `receipt_sequences` (
+  `seq_date` DATE NOT NULL,
+  `last_no`  INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`seq_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `payment_installments` (
   `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `item_id`    BIGINT UNSIGNED NOT NULL,
+  `receipt_id` BIGINT UNSIGNED NULL COMMENT 'transaksi pembayaran pemilik detail ini',
   `paid_at`    DATE NOT NULL,
   `amount`     BIGINT UNSIGNED NOT NULL COMMENT 'rupiah, integer',
   `note`       VARCHAR(255) NULL,
@@ -281,9 +334,11 @@ CREATE TABLE IF NOT EXISTS `payment_installments` (
   PRIMARY KEY (`id`),
   KEY `idx_pinst_item` (`item_id`,`deleted_at`),
   KEY `idx_pinst_date` (`paid_at`),
+  KEY `idx_pinst_receipt` (`receipt_id`),
   CONSTRAINT `chk_pinst_amount` CHECK (`amount` > 0),
   CONSTRAINT `fk_pinst_item`       FOREIGN KEY (`item_id`)    REFERENCES `payment_items` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
-  CONSTRAINT `fk_pinst_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)         ON UPDATE CASCADE ON DELETE RESTRICT
+  CONSTRAINT `fk_pinst_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)         ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT `fk_pinst_receipt`    FOREIGN KEY (`receipt_id`) REFERENCES `payment_receipts` (`id`)  ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `payment_sequences` (
@@ -408,20 +463,20 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 007
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 008
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 
 -- ----------------------------------------------------------------------------
 -- Data awal sistem (bukan data dummy)
 -- ----------------------------------------------------------------------------
-INSERT IGNORE INTO `sync_state` (`scope`,`revision`) VALUES ('savings',1),('students',1),('payments',1),('master',1);
+INSERT IGNORE INTO `sync_state` (`scope`,`revision`) VALUES ('savings',1),('students',1),('payments',1),('master',1),('accounts',1),('settings',1);
 
 INSERT IGNORE INTO `levels` (`code`,`name`,`kind`,`grades`,`next_code`,`print_name`,`sort_order`) VALUES
   ('TK','Taman Kanak-kanak','label','TK A,TK B','SD','TK / KB',10),
@@ -434,4 +489,5 @@ SELECT CONCAT(t.y,'/',t.y+1), t.y, CONCAT(t.y,'-07-01'), CONCAT(t.y+1,'-06-30'),
 
 INSERT IGNORE INTO `settings` (`setting_key`,`setting_value`) VALUES
   ('school_name','Nama Lembaga'),
-  ('allow_negative_balance','0');
+  ('allow_negative_balance','0'),
+  ('menu_tabungan','1');

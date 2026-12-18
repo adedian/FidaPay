@@ -8,24 +8,28 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
-use App\Models\Payment;
+use App\Models\BankAccount;
 use App\Models\PaymentCategory;
+use App\Models\Receipt;
 use App\Models\Student;
 use App\Models\SyncState;
-use App\Services\PaymentService;
+use App\Services\ReceiptService;
 
-/** Modul Pembayaran: SPP, Antar Jemput, Lain-lain (banyak komponen per santri, bisa dicicil). */
+/**
+ * Modul Pembayaran: mencatat uang yang diterima dari santri untuk mengurangi sisa tagihan (menu Tagihan).
+ * Rekening sumber hanya informasi pencatatan; tidak mengubah saldo rekening dan tidak mengirim apa pun ke Cashflow.
+ */
 final class PaymentController extends Controller
 {
-    /** GET /pembayaran — daftar transaksi */
+    /** GET /pembayaran — riwayat pembayaran */
     public function index(Request $request): Response
     {
-        return $this->view('payments/index', ['initial' => PaymentService::listing($request->query()) + $this->flags() + [
-            'months'     => bulan_list(),
+        return $this->view('payments/index', ['initial' => ReceiptService::listing($request->query()) + $this->flags() + [
             'today'      => date('Y-m-d'),
             'categories' => PaymentCategory::names(false),
             'category_meta' => PaymentCategory::meta(),
-            'statuses'   => Payment::STATUSES,
+            'banks'      => BankAccount::options(),
+            'statuses'   => Receipt::STATUSES,
         ]]);
     }
 
@@ -34,55 +38,30 @@ final class PaymentController extends Controller
     {
         $pre = null;
         $sid = (int) $request->query('student_id', 0);
-        if ($sid > 0 && ($s = Student::find($sid)) !== null && $s['status'] === 'aktif') {
+        if ($sid > 0 && ($s = Student::find($sid)) !== null) {
             $pre = $s;
         }
         return $this->view('payments/form', ['initial' => [
-            'mode'       => 'create',
-            'rev'        => SyncState::revision(['payments']),
-            'today'      => date('Y-m-d'),
-            'month'      => (int) date('n'),
-            'year'       => (int) date('Y'),
-            'student'    => $pre,
-            'payment'    => null,
-            'months'     => bulan_list(),
-            'categories' => PaymentCategory::names(true),
+            'rev'           => SyncState::revision(['payments', 'accounts']),
+            'today'         => date('Y-m-d'),
+            'banks'         => BankAccount::active(),
+            'student'       => $pre,
+            'preselect'     => (int) $request->query('item', 0),
             'category_meta' => PaymentCategory::meta(),
+            'can_master'    => can('master.manage'),
         ]]);
     }
 
-    /** GET /pembayaran/{id}/ubah */
-    public function edit(Request $request, int $id): Response
-    {
-        $payment = Payment::find($id);
-        if ($payment === null) {
-            throw new HttpException(404);
-        }
-        return $this->view('payments/form', ['initial' => [
-            'mode'       => 'edit',
-            'rev'        => SyncState::revision(['payments']),
-            'today'      => date('Y-m-d'),
-            'month'      => (int) date('n'),
-            'year'       => (int) date('Y'),
-            'student'    => null,
-            'payment'    => $payment,
-            'months'     => bulan_list(),
-            'categories' => PaymentCategory::names(true),
-            'category_meta' => PaymentCategory::meta(),
-        ]]);
-    }
-
-    /** GET /pembayaran/{id} — detail + riwayat pembayaran */
+    /** GET /pembayaran/{id} — detail transaksi */
     public function show(Request $request, int $id): Response
     {
-        $payment = Payment::find($id);
-        if ($payment === null) {
+        $receipt = Receipt::find($id);
+        if ($receipt === null) {
             throw new HttpException(404);
         }
         return $this->view('payments/show', ['initial' => $this->flags() + [
-            'rev'     => SyncState::revision(['payments']),
-            'payment' => $payment,
-            'today'   => date('Y-m-d'),
+            'rev'           => SyncState::revision(['payments']),
+            'receipt'       => $receipt,
             'category_meta' => PaymentCategory::meta(),
         ]]);
     }
@@ -91,82 +70,48 @@ final class PaymentController extends Controller
     public function list(Request $request): Response
     {
         Session::close();
-        return $this->success(PaymentService::listing($request->query()));
+        return $this->success(ReceiptService::listing($request->query()));
     }
 
     /** GET /api/payments/{id} */
     public function get(Request $request, int $id): Response
     {
         Session::close();
-        $payment = Payment::find($id);
-        return $payment === null
-            ? $this->error('Transaksi tidak ditemukan atau sudah dihapus.', 404)
-            : $this->success(['rev' => SyncState::revision(['payments']), 'payment' => $payment]);
+        $receipt = Receipt::find($id);
+        return $receipt === null
+            ? $this->error('Transaksi tidak ditemukan.', 404)
+            : $this->success(['rev' => SyncState::revision(['payments']), 'receipt' => $receipt]);
     }
 
-    /** GET /api/payments/student/{id} — komponen & tunggakan santri (cek duplikat di form) */
-    public function studentSnapshot(Request $request, int $id): Response
+    /** GET /api/payments/outstanding/{studentId} — tagihan santri yang masih bersisa */
+    public function outstanding(Request $request, int $studentId): Response
     {
         Session::close();
-        if (Student::find($id) === null) {
-            return $this->error('Santri tidak ditemukan.', 404);
-        }
-        return $this->success(PaymentService::studentSnapshot($id));
+        $data = ReceiptService::studentOutstanding($studentId);
+        return $data === null ? $this->error('Santri tidak ditemukan.', 404) : $this->success($data);
     }
 
-    /** POST /api/payments */
+    /** POST /api/payments  {bank_account_id, student_id, payment_date, notes, request_key, lines:[{item_id, amount}]} */
     public function store(Request $request): Response
     {
-        $r = PaymentService::create($request->post(), $this->actor());
+        $r = ReceiptService::create($request->post(), $this->actor());
         if (!$r['ok']) {
             return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', 422, $r['errors'] ?? []);
         }
-        return $this->success(['payment' => $r['payment']], 'Pembayaran berhasil disimpan', 201);
+        return $this->success(['receipt' => $r['receipt']], $r['duplicate'] ? 'Pembayaran ini sudah tersimpan sebelumnya.' : 'Pembayaran berhasil disimpan', $r['duplicate'] ? 200 : 201);
     }
 
-    /** PUT /api/payments/{id} */
-    public function update(Request $request, int $id): Response
+    /** POST /api/payments/{id}/void  {reason} */
+    public function void(Request $request, int $id): Response
     {
-        $r = PaymentService::update($id, $request->post(), $this->actor());
+        $r = ReceiptService::void($id, $request->post('reason', ''), $this->actor());
         if (!empty($r['notfound'])) {
-            return $this->error('Transaksi tidak ditemukan atau sudah dihapus.', 404);
+            return $this->error('Transaksi tidak ditemukan.', 404);
         }
         if (!$r['ok']) {
-            return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', 422, $r['errors'] ?? []);
+            return $this->error($r['message'] ?? 'Pembayaran tidak dapat dibatalkan.', 422, $r['errors'] ?? []);
         }
-        return $this->success(['payment' => $r['payment']], 'Pembayaran berhasil diperbarui');
-    }
-
-    /** DELETE /api/payments/{id} */
-    public function destroy(Request $request, int $id): Response
-    {
-        $r = PaymentService::delete($id, $this->actor());
-        return !empty($r['notfound'])
-            ? $this->error('Transaksi tidak ditemukan atau sudah dihapus.', 404)
-            : $this->success(null, 'Transaksi pembayaran berhasil dihapus');
-    }
-
-    /** POST /api/payments/items/{id}/installments  {paid_at, amount, note} */
-    public function addInstallment(Request $request, int $id): Response
-    {
-        $r = PaymentService::addInstallment($id, $request->post(), $this->actor());
-        if (!empty($r['notfound'])) {
-            return $this->error('Komponen tidak ditemukan atau sudah dihapus.', 404);
-        }
-        if (!$r['ok']) {
-            return $this->error($r['message'] ?? 'Periksa kembali isian Anda.', 422, $r['errors'] ?? []);
-        }
-        return $this->success(['payment' => $r['payment']], 'Pembayaran berhasil dicatat', 201);
-    }
-
-    /** DELETE /api/payments/installments/{id} */
-    public function deleteInstallment(Request $request, int $id): Response
-    {
-        $r = PaymentService::deleteInstallment($id, $this->actor());
-        if (!empty($r['notfound'])) {
-            return $this->error('Catatan pembayaran tidak ditemukan atau sudah dihapus.', 404);
-        }
-        return $this->success(['payment' => $r['payment']], 'Catatan pembayaran berhasil dihapus');
+        return $this->success(['receipt' => $r['receipt']], 'Pembayaran dibatalkan. Sisa tagihan dikembalikan.');
     }
 
     private function actor(): array
@@ -179,8 +124,7 @@ final class PaymentController extends Controller
     {
         return [
             'can_create' => can('payments.create'),
-            'can_edit'   => can('payments.edit'),
-            'can_delete' => can('payments.delete'),
+            'can_void'   => can('payments.delete'),
         ];
     }
 }

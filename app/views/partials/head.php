@@ -9,7 +9,13 @@
 <meta name="base-url" content="<?= e(url('')) ?>">
 <meta name="icon-sprite" content="<?= e(asset('icons/sprite.svg')) ?>">
 <meta name="sync-interval" content="<?= e(config('app.sync_interval', 5000)) ?>">
+<?php $faviconV = \App\Services\SettingsService::logoVersion(); ?>
+<?php if ($faviconV !== null): /* ikon tab = logo lembaga yang diunggah di Pengaturan */ ?>
+<link rel="icon" type="image/png" href="<?= e(url('/brand/logo') . '?v=' . rawurlencode($faviconV)) ?>">
+<link rel="apple-touch-icon" href="<?= e(url('/brand/logo') . '?v=' . rawurlencode($faviconV)) ?>">
+<?php else: ?>
 <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/favicon.svg')) ?>">
+<?php endif; ?>
 <link rel="preload" href="<?= e(url('assets/fonts/plus-jakarta-sans-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= e(url('assets/fonts/fraunces-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('css/fonts.css')) ?>">

@@ -44,6 +44,7 @@ final class SettingsService
             'school_name'  => (string) Setting::get('school_name', ''),
             'logo_version' => self::logoVersion(),
             'logo_max_px'  => 256,
+            'features'     => FeatureService::all(), // ON/OFF global, mis. Menu Tabungan
         ];
     }
 
