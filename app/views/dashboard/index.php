@@ -56,7 +56,9 @@ $this->endSection(); ?>
 <script src="<?= e(asset('js/dashboard-search.js')) ?>" defer></script>
 <?php endif; ?>
 <?php if ($payOn): ?>
+<?php if (can('master.manage')): $this->partial('partials/account-adjust-dialog', []); endif; ?>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
+<?php if (can('master.manage')): ?><script src="<?= e(asset('js/account-adjust.js')) ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('js/dashboard-payments.js')) ?>" defer></script>
 <?php endif; ?>
 <?php $this->endSection(); ?>

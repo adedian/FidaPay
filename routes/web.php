@@ -72,6 +72,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/api/master/accounts', [BankAccountController::class, 'store'], ['can:master.manage']);
     $router->put('/api/master/accounts/{id:int}', [BankAccountController::class, 'update'], ['can:master.manage']);
     $router->delete('/api/master/accounts/{id:int}', [BankAccountController::class, 'destroy'], ['can:master.manage']);
+    $router->get('/api/master/accounts/{id:int}/adjustments', [BankAccountController::class, 'adjustments'], ['can:master.manage']);
+    $router->post('/api/master/accounts/{id:int}/adjust', [BankAccountController::class, 'adjust'], ['can:master.manage']); // atur saldo kas/rekening
     $router->post('/api/master/years', [MasterDataController::class, 'storeYear'], ['can:master.manage']);
     $router->put('/api/master/years/{id:int}', [MasterDataController::class, 'updateYear'], ['can:master.manage']);
     $router->put('/api/master/years/{id:int}/activate', [MasterDataController::class, 'activateYear'], ['can:master.manage']);

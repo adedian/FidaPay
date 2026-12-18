@@ -195,6 +195,11 @@
       var m = el('div', 'pd-acc-meta', null, c);
       el('span', 'is-masuk', '+' + App.rupiah(a.month) + ' bulan ini', m);
       el('span', null, App.formatMoney(a.trx) + ' transaksi' + (a.last ? ' • terakhir ' + fmtDate(a.last) : ''), m);
+      if (b.can_adjust && a.id > 0 && App.AccountAdjust) {
+        var ab = el('button', 'btn btn-ghost btn-sm pd-acc-adjust', null, c); ab.type = 'button'; ab.appendChild(App.icon('wallet')); el('span', null, 'Atur Saldo', ab);
+        ab.setAttribute('aria-label', 'Atur saldo ' + a.name);
+        ab.addEventListener('click', function () { App.AccountAdjust.open({ id: a.id, name: a.name, type: a.type, saldo: a.saldo }, function () { load(); }); });
+      }
     });
   }
 

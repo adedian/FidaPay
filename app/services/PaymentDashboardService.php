@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Models\BankAccount;
 use App\Models\Invoice;
 use App\Models\PaymentCategory;
 use App\Models\SyncState;
@@ -267,25 +268,26 @@ final class PaymentDashboardService
     public static function balances(): array
     {
         $monthStart = date('Y-m-01');
-        $rows = Database::fetchAll(
-            "SELECT b.id, b.name, b.account_type, b.bank_name, b.account_number, b.account_holder, b.is_active,
-                    COALESCE(SUM(r.total_amount), 0) AS saldo,
-                    COALESCE(SUM(CASE WHEN r.receipt_date >= ? THEN r.total_amount ELSE 0 END), 0) AS bulan_ini,
-                    COUNT(r.id) AS trx, MAX(r.receipt_date) AS terakhir
-               FROM bank_accounts b
-               LEFT JOIN payment_receipts r ON r.bank_account_id = b.id AND r.voided_at IS NULL
-              GROUP BY b.id ORDER BY b.is_active DESC, b.account_type = 'bank', saldo DESC, b.name",
+        // aktivitas pembayaran per kas/rekening; saldo (pembayaran + penyesuaian) dari BankAccount::all()
+        $act = [];
+        foreach (Database::fetchAll(
+            "SELECT bank_account_id AS id, COALESCE(SUM(CASE WHEN receipt_date >= ? THEN total_amount ELSE 0 END), 0) AS bulan_ini,
+                    COUNT(*) AS trx, MAX(receipt_date) AS terakhir
+               FROM payment_receipts WHERE bank_account_id IS NOT NULL AND voided_at IS NULL GROUP BY bank_account_id",
             [$monthStart]
-        );
+        ) as $r) {
+            $act[(int) $r['id']] = $r;
+        }
         $out = [];
-        foreach ($rows as $r) {
-            if (!(int) $r['is_active'] && (int) $r['saldo'] === 0) {
-                continue;   // rekening nonaktif tanpa saldo tidak perlu ditampilkan
+        foreach (BankAccount::all() as $b) {
+            if (!$b['is_active'] && $b['saldo'] === 0) {
+                continue;   // nonaktif tanpa saldo tidak perlu ditampilkan
             }
+            $a = $act[$b['id']] ?? ['bulan_ini' => 0, 'trx' => 0, 'terakhir' => null];
             $out[] = [
-                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'type' => $r['account_type'] === 'kas' ? 'kas' : 'bank', 'bank' => (string) ($r['bank_name'] ?? ''), 'number' => (string) ($r['account_number'] ?? ''),
-                'holder' => (string) ($r['account_holder'] ?? ''), 'active' => (bool) $r['is_active'],
-                'saldo' => (int) $r['saldo'], 'month' => (int) $r['bulan_ini'], 'trx' => (int) $r['trx'], 'last' => $r['terakhir'],
+                'id' => $b['id'], 'name' => $b['name'], 'type' => $b['type'], 'bank' => (string) ($b['bank_name'] ?? ''), 'number' => (string) ($b['account_number'] ?? ''),
+                'holder' => (string) ($b['account_holder'] ?? ''), 'active' => $b['is_active'], 'adj' => $b['adj_count'],
+                'saldo' => $b['saldo'], 'month' => (int) $a['bulan_ini'], 'trx' => (int) $a['trx'], 'last' => $a['terakhir'],
             ];
         }
         $none = Database::fetchOne(
@@ -302,6 +304,7 @@ final class PaymentDashboardService
             'month'    => array_sum(array_column($out, 'month')),
             'trx'      => array_sum(array_column($out, 'trx')),
             'accounts' => $out,
+            'can_adjust' => \App\Core\Auth::can('master.manage'),
         ];
     }
 

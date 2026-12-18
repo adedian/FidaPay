@@ -292,7 +292,7 @@ $links = [
 <section class="tab-panel" id="panel-rekening" role="tabpanel" aria-labelledby="tab-rekening" hidden>
     <div class="alert alert-warning" id="ac-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel rekening belum tersedia di database ini. Jalankan migrasi <b>008_tagihan_pembayaran_rekening</b> dan <b>010_tipe_kas_bank</b> terlebih dahulu.</div></div>
     <div class="cluster-between master-bar">
-        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Saldo di Dashboard dihitung dari pembayaran yang diterima; tidak ada mutasi bank dan tidak terhubung ke Cashflow. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
+        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Saldo di Dashboard dihitung dari pembayaran yang diterima; tidak ada mutasi bank dan tidak terhubung ke Cashflow. Gunakan <b>Atur Saldo</b> untuk mengisi saldo awal atau mengoreksi saldo. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
         <button type="button" class="btn btn-primary" id="ac-add"><?= icon('plus') ?>Tambah Kas / Rekening</button>
     </div>
     <section class="card card-flush" aria-label="Daftar rekening">
@@ -304,6 +304,7 @@ $links = [
                     <th>Bank &amp; No. Rekening</th>
                     <th>Atas Nama</th>
                     <th class="num">Pembayaran</th>
+                    <th class="num">Saldo</th>
                     <th>Status</th>
                     <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
                 </tr></thead>
@@ -590,6 +591,8 @@ $links = [
     </form>
 </dialog>
 
+<?php $this->partial('partials/account-adjust-dialog', []); ?>
+
 <!-- ============ Dialog: rekening ============ -->
 <dialog class="modal" id="ac-dialog" aria-labelledby="acd-title">
     <form id="ac-form" novalidate autocomplete="off">
@@ -682,6 +685,7 @@ $links = [
 <script src="<?= e(asset('js/fees-ui.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-academic.js')) ?>" defer></script>
+<script src="<?= e(asset('js/account-adjust.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-accounts.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-tariff.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

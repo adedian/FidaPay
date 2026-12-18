@@ -107,6 +107,9 @@ final class BankAccountService
         if ($b === null) {
             return ['ok' => false, 'notfound' => true];
         }
+        if ($b['adj_count'] > 0) {
+            return ['ok' => false, 'in_use' => true, 'message' => 'Kas/rekening ini memiliki ' . $b['adj_count'] . ' penyesuaian saldo dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
+        }
         if ($b['used_ever'] > 0) {
             return ['ok' => false, 'in_use' => true, 'message' => 'Rekening ini sudah tercatat pada ' . $b['used_ever'] . ' pembayaran dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
         }
@@ -116,5 +119,92 @@ final class BankAccountService
             AuditLog::record('Menghapus rekening', 'Master Rekening', (string) $b['id'], $b['name'], $actor);
         });
         return ['ok' => true];
+    }
+
+    public const MAX_AMOUNT = 999999999999;
+
+    /** Riwayat + saldo untuk dialog "Atur Saldo". */
+    public static function adjustmentOverview(int $id): ?array
+    {
+        $b = BankAccount::find($id);
+        return $b === null ? null : ['account' => $b, 'items' => BankAccount::adjustments($id)];
+    }
+
+    /**
+     * Atur saldo kas/rekening. mode: 'atur' (saldo menjadi nominal), 'tambah', 'kurang'.
+     * Disimpan sebagai penyesuaian bertanda (riwayat tidak dihapus); saldo tidak boleh menjadi negatif.
+     * @return array{ok:bool,errors?:array,message?:string,notfound?:bool,saldo?:int}
+     */
+    public static function adjust(int $id, array $in, array $actor): array
+    {
+        $errors = [];
+        $mode = (string) ($in['mode'] ?? '');
+        if (!in_array($mode, ['atur', 'tambah', 'kurang'], true)) {
+            $errors['mode'] = 'Pilih cara pengaturan saldo.';
+        }
+        $raw = preg_replace('/\D+/', '', (string) ($in['amount'] ?? ''));
+        $amount = $raw === '' ? -1 : (int) $raw;
+        if ($amount < 0 || $raw === '') {
+            $errors['amount'] = 'Nominal wajib diisi.';
+        } elseif ($amount > self::MAX_AMOUNT) {
+            $errors['amount'] = 'Nominal terlalu besar.';
+        } elseif ($mode !== 'atur' && $amount === 0) {
+            $errors['amount'] = 'Nominal harus lebih dari 0.';
+        }
+        $date = trim((string) ($in['date'] ?? ''));
+        $d = $date === '' ? null : \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($date === '') {
+            $date = date('Y-m-d');
+        } elseif (!$d || $d->format('Y-m-d') !== $date) {
+            $errors['date'] = 'Tanggal tidak valid.';
+        } elseif ($date > date('Y-m-d')) {
+            $errors['date'] = 'Tanggal tidak boleh di masa depan.';
+        }
+        $note = trim((string) preg_replace('/\s+/u', ' ', (string) ($in['note'] ?? '')));
+        if (mb_strlen($note) > 150) {
+            $errors['note'] = 'Catatan maksimal 150 karakter.';
+        }
+        if ($errors) {
+            return ['ok' => false, 'errors' => $errors, 'message' => 'Periksa kembali isian Anda.'];
+        }
+
+        $result = null;
+        try {
+            $result = Database::transaction(function () use ($id, $mode, $amount, $date, $note, $actor): array {
+                $before = BankAccount::balanceLocked($id);
+                if ($before === null) {
+                    return ['notfound' => true];
+                }
+                $delta = match ($mode) {
+                    'atur'   => $amount - $before,
+                    'tambah' => $amount,
+                    default  => -$amount,
+                };
+                if ($delta === 0) {
+                    return ['error' => ['amount' => 'Saldo sudah ' . rupiah($before) . '; tidak ada yang perlu diubah.']];
+                }
+                if ($before + $delta < 0) {
+                    return ['error' => ['amount' => 'Saldo tidak boleh menjadi minus (saldo saat ini ' . rupiah($before) . ').']];
+                }
+                $acc = BankAccount::find($id);
+                BankAccount::insertAdjustment($id, $delta, $mode, $date, $note !== '' ? $note : null, (int) $actor['id']);
+                AuditLog::record(
+                    'Mengatur saldo ' . ($acc['type'] === 'kas' ? 'kas' : 'rekening'), 'Master Rekening', (string) $id,
+                    $acc['name'] . ': ' . rupiah($before) . ' → ' . rupiah($before + $delta) . ' (' . ($delta > 0 ? '+' : '-') . rupiah(abs($delta)) . ')' . ($note !== '' ? ' — ' . $note : ''),
+                    $actor
+                );
+                SyncState::bump('accounts', 'payments');
+                return ['saldo' => $before + $delta];
+            });
+        } catch (PDOException $e) {
+            throw $e;
+        }
+        if (!empty($result['notfound'])) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        if (!empty($result['error'])) {
+            return ['ok' => false, 'errors' => $result['error'], 'message' => (string) reset($result['error'])];
+        }
+        return ['ok' => true, 'saldo' => (int) $result['saldo']];
     }
 }

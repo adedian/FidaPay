@@ -286,6 +286,22 @@ CREATE TABLE IF NOT EXISTS `bank_accounts` (
   UNIQUE KEY `uq_bank_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Penyesuaian saldo Kas/Rekening (Migrasi 012)
+CREATE TABLE IF NOT EXISTS `account_adjustments` (
+  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `account_id` INT UNSIGNED NOT NULL,
+  `amount`     BIGINT NOT NULL COMMENT 'bertanda: + tambah saldo, - kurangi saldo',
+  `kind`       ENUM('atur','tambah','kurang') NOT NULL DEFAULT 'tambah' COMMENT 'cara pengisian di layar: atur saldo menjadi / tambah / kurangi',
+  `adj_date`   DATE NOT NULL,
+  `note`       VARCHAR(150) NULL,
+  `created_by` INT UNSIGNED NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_adj_account` (`account_id`, `adj_date`),
+  CONSTRAINT `chk_adj_amount` CHECK (`amount` <> 0),
+  CONSTRAINT `fk_adj_account` FOREIGN KEY (`account_id`) REFERENCES `bank_accounts` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `payment_receipts` (
   `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `receipt_code`    VARCHAR(25) NOT NULL COMMENT 'BYR-YYYYMMDD-NNNN',
@@ -465,13 +481,13 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 011
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 012
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2'), ('012_penyesuaian_saldo');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 

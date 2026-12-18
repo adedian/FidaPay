@@ -23,12 +23,72 @@ final class BankAccount
         }
     }
 
+    /** Subquery penyesuaian saldo; bila migrasi 012 belum dijalankan, nilainya 0 (aplikasi tetap jalan). */
+    private static function adjSql(): string
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                Database::fetchValue('SELECT 1 FROM account_adjustments LIMIT 1');
+                $has = true;
+            } catch (PDOException) {
+                $has = false;
+            }
+        }
+        return $has
+            ? '(SELECT COALESCE(SUM(a.amount), 0) FROM account_adjustments a WHERE a.account_id = b.id) AS adj_total,
+                    (SELECT COUNT(*) FROM account_adjustments a WHERE a.account_id = b.id) AS adj_count'
+            : '0 AS adj_total, 0 AS adj_count';
+    }
+
+    /** Riwayat penyesuaian saldo satu kas/rekening (terbaru dulu). @return array<int,array> */
+    public static function adjustments(int $id, int $limit = 50): array
+    {
+        try {
+            $rows = Database::fetchAll(
+                'SELECT a.id, a.amount, a.kind, a.adj_date, a.note, a.created_at, u.name AS by_name
+                   FROM account_adjustments a LEFT JOIN users u ON u.id = a.created_by
+                  WHERE a.account_id = ? ORDER BY a.adj_date DESC, a.id DESC LIMIT ' . max(1, $limit),
+                [$id]
+            );
+        } catch (PDOException) {
+            return [];
+        }
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'], 'amount' => (int) $r['amount'], 'kind' => (string) $r['kind'], 'date' => (string) $r['adj_date'],
+            'note' => $r['note'], 'by' => $r['by_name'], 'at' => (string) $r['created_at'],
+        ], $rows);
+    }
+
+    public static function insertAdjustment(int $accountId, int $amount, string $kind, string $date, ?string $note, ?int $userId): int
+    {
+        Database::execute(
+            'INSERT INTO account_adjustments (account_id, amount, kind, adj_date, note, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+            [$accountId, $amount, $kind, $date, $note, $userId]
+        );
+        return Database::lastInsertId();
+    }
+
+    /** Saldo saat ini dengan kunci baris (dipakai di dalam transaksi). */
+    public static function balanceLocked(int $id): ?int
+    {
+        $row = Database::fetchOne('SELECT id FROM bank_accounts WHERE id = ? FOR UPDATE', [$id]);
+        if ($row === null) {
+            return null;
+        }
+        $rec = (int) Database::fetchValue('SELECT COALESCE(SUM(total_amount), 0) FROM payment_receipts WHERE bank_account_id = ? AND voided_at IS NULL', [$id]);
+        $adj = (int) Database::fetchValue('SELECT COALESCE(SUM(amount), 0) FROM account_adjustments WHERE account_id = ?', [$id]);
+        return $rec + $adj;
+    }
+
     /** Semua rekening + jumlah pembayaran aktif yang memakainya. @return array<int,array> */
     public static function all(): array
     {
         $rows = Database::fetchAll(
             'SELECT b.*, (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS used,
-                    (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever
+                    (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever,
+                    (SELECT COALESCE(SUM(r.total_amount), 0) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS rec_total,
+                    ' . self::adjSql() . '
                FROM bank_accounts b ORDER BY b.is_active DESC, b.account_type = \'bank\', b.name'
         );
         return array_map([self::class, 'present'], $rows);
@@ -50,7 +110,9 @@ final class BankAccount
     {
         $row = Database::fetchOne(
             'SELECT b.*, (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS used,
-                    (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever
+                    (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever,
+                    (SELECT COALESCE(SUM(r.total_amount), 0) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS rec_total,
+                    ' . self::adjSql() . '
                FROM bank_accounts b WHERE b.id = ?',
             [$id]
         );
@@ -97,6 +159,8 @@ final class BankAccount
             'is_active'      => (bool) $r['is_active'],
             'used'           => (int) $r['used'],
             'used_ever'      => (int) $r['used_ever'],
+            'adj_count'      => (int) ($r['adj_count'] ?? 0),
+            'saldo'          => (int) ($r['rec_total'] ?? 0) + (int) ($r['adj_total'] ?? 0),
             // label di dropdown: nama + (bank no. rekening)
             'label'          => (string) $r['name'] . ($parts && ($r['account_type'] ?? 'bank') !== 'kas' ? ' — ' . implode(' ', $parts) : ''),
         ];

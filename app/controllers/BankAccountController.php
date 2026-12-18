@@ -32,6 +32,23 @@ final class BankAccountController extends Controller
         return $r['ok'] ? $this->success(BankAccountService::snapshot(), 'Rekening berhasil dihapus.') : $this->fail($r);
     }
 
+    /** GET /api/master/accounts/{id}/adjustments — saldo + riwayat penyesuaian */
+    public function adjustments(Request $request, int $id): Response
+    {
+        $o = BankAccountService::adjustmentOverview($id);
+        return $o === null ? $this->error('Kas/rekening tidak ditemukan.', 404) : $this->success($o);
+    }
+
+    /** POST /api/master/accounts/{id}/adjust  {mode: atur|tambah|kurang, amount, date, note} */
+    public function adjust(Request $request, int $id): Response
+    {
+        $r = BankAccountService::adjust($id, $request->post(), $this->actor());
+        if (!$r['ok']) {
+            return $this->fail($r);
+        }
+        return $this->success(['overview' => BankAccountService::adjustmentOverview($id), 'snapshot' => BankAccountService::snapshot()], 'Saldo berhasil diatur.');
+    }
+
     private function fail(array $r): Response
     {
         if (!empty($r['notfound'])) {

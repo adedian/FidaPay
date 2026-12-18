@@ -29,13 +29,15 @@
       var ho = el('td', null, null, tr);
       if (a.account_holder) { ho.textContent = a.account_holder; } else { el('span', 'muted', '—', ho); }
       el('td', 'num tabular', String(a.used), tr);
+      el('td', 'num amt', App.rupiah(a.saldo || 0), tr);
       el('span', 'badge ' + (a.is_active ? 'badge-success' : 'badge-muted'), a.is_active ? 'Aktif' : 'Nonaktif', el('td', null, null, tr));
       var ac = el('td', 'col-actions', null, tr);
+      if (App.AccountAdjust) { U.actionBtn(ac, 'wallet', 'Atur saldo ' + a.name, 'Atur Saldo', function () { App.AccountAdjust.open(a, function (d) { take(d.snapshot); }); }); }
       U.actionBtn(ac, 'pencil', 'Ubah rekening ' + a.name, 'Ubah', function () { open(a); });
       U.actionBtn(ac, 'trash', 'Hapus rekening ' + a.name, 'Hapus', function () { remove(a); }, 'btn-danger-ghost');
     });
     if (!items.length) {
-      var r = el('tr', null, null, tbody), td = el('td', 'muted', 'Belum ada kas/rekening. Tambahkan agar dapat dipilih sebagai sumber dana di menu Pembayaran.', r); td.colSpan = 7;
+      var r = el('tr', null, null, tbody), td = el('td', 'muted', 'Belum ada kas/rekening. Tambahkan agar dapat dipilih sebagai sumber dana di menu Pembayaran.', r); td.colSpan = 8;
     }
   }
 
