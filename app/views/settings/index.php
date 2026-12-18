@@ -40,6 +40,7 @@ $this->set('lead', 'Identitas lembaga dan pengaturan fitur yang berlaku untuk se
     </div>
 </form>
 
+<?php if ($initial['can_features']): ?>
 <section class="card mt-4" id="feature-card" aria-labelledby="feat-title">
     <div class="card-head">
         <div><h2 id="feat-title">Menu Tabungan</h2><div class="sub">Tampilkan atau sembunyikan menu Tabungan untuk semua pengguna</div></div>
@@ -61,6 +62,7 @@ $this->set('lead', 'Identitas lembaga dan pengaturan fitur yang berlaku untuk se
         <div class="alert alert-danger" id="feat-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
     </div>
 </section>
+<?php endif; ?>
 
 <script type="application/json" id="settings-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>
