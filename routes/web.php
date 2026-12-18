@@ -89,14 +89,14 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/print/pembayaran/{id:int}', [PrintController::class, 'payment'], ['can:payments.view']);
     $router->get('/print/rekap/{id:int}', [PrintController::class, 'rekap'], ['feature:tabungan', 'can:savings.view']);
     $router->get('/print/rekap', [PrintController::class, 'batch'], ['feature:tabungan', 'can:students.view', 'can:savings.view']);
-    $router->get('/print/laporan', [PrintController::class, 'laporan'], ['can:reports.view']);
+    $router->get('/print/laporan', [PrintController::class, 'laporan'], ['feature:tabungan', 'can:reports.view']);
     $router->post('/api/print/log', [PrintController::class, 'log']); // izin diperiksa per jenis referensi di controller
 
     // Laporan
-    $router->get('/laporan', [ReportController::class, 'index'], ['can:reports.view']);
-    $router->get('/laporan/export', [ReportController::class, 'export'], ['can:reports.export']);
-    $router->get('/api/reports/summary', [ReportController::class, 'summary'], ['can:reports.view']);
-    $router->get('/api/reports/students', [ReportController::class, 'students'], ['can:reports.view']);
+    $router->get('/laporan', [ReportController::class, 'index'], ['feature:tabungan', 'can:reports.view']);
+    $router->get('/laporan/export', [ReportController::class, 'export'], ['feature:tabungan', 'can:reports.export']);
+    $router->get('/api/reports/summary', [ReportController::class, 'summary'], ['feature:tabungan', 'can:reports.view']);
+    $router->get('/api/reports/students', [ReportController::class, 'students'], ['feature:tabungan', 'can:reports.view']);
 
     // Tabungan — seluruh rute dikunci oleh pengaturan "Menu Tabungan" (feature:tabungan): bila OFF, semua peran ditolak (403)
     $router->get('/tabungan/tambah', [SavingsController::class, 'create'], ['feature:tabungan', 'can:savings.create']);
@@ -141,8 +141,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Tabungan alumni & rekap alumni
     $router->get('/tabungan/alumni', [AlumniController::class, 'index'], ['feature:tabungan', 'can:alumni.view']);
     $router->get('/tabungan/alumni/{id:int}', [AlumniController::class, 'show'], ['feature:tabungan', 'can:alumni.view', 'can:savings.view']);
-    $router->get('/laporan/alumni', [AlumniController::class, 'rekap'], ['can:alumni.view']);
-    $router->get('/api/alumni', [AlumniController::class, 'list'], ['can:alumni.view']);
+    $router->get('/laporan/alumni', [AlumniController::class, 'rekap'], ['feature:tabungan', 'can:alumni.view']);
+    $router->get('/api/alumni', [AlumniController::class, 'list'], ['feature:tabungan', 'can:alumni.view']);
 
     // Master santri
     $router->get('/santri', [StudentController::class, 'index'], ['can:students.view']);

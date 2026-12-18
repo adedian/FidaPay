@@ -2,7 +2,8 @@
 /** @var array $initial  hasil StudentService::listing() + can_manage */
 $this->set('title', 'Data Santri');
 $this->set('heading', 'Data Santri');
-$this->set('lead', 'Sumber data santri untuk form tabungan. Santri nonaktif tidak muncul pada transaksi baru, riwayatnya tetap tersimpan.');
+$tab = feature_enabled('tabungan');
+$this->set('lead', $tab ? 'Sumber data santri untuk form tabungan. Santri nonaktif tidak muncul pada transaksi baru, riwayatnya tetap tersimpan.' : 'Data santri untuk tagihan dan pembayaran. Santri nonaktif tidak muncul pada transaksi baru, riwayatnya tetap tersimpan.');
 
 $manage = can('students.manage');
 $this->section('topbar'); ?>
@@ -10,7 +11,7 @@ $this->section('topbar'); ?>
 <?php $this->endSection();
 
 $this->section('actions'); ?>
-<a class="btn btn-secondary" id="btn-print-class" href="#" hidden title="Cetak Rekap Tabungan seluruh santri pada filter jenjang/kelas ini"><?= icon('printer') ?>Cetak Rekap Kelas</a>
+<?php if ($tab): ?><a class="btn btn-secondary" id="btn-print-class" href="#" hidden title="Cetak Rekap Tabungan seluruh santri pada filter jenjang/kelas ini"><?= icon('printer') ?>Cetak Rekap Kelas</a><?php endif; ?>
 <?php
 if ($manage): ?>
     <button type="button" class="btn btn-primary" id="btn-add"><?= icon('user-plus') ?>Tambah Santri</button>
@@ -51,7 +52,7 @@ $this->endSection(); ?>
                 <th data-sort="urut" class="num">No. Urut</th>
                 <th>Dawis / Blok</th>
                 <th>Tarif Tagihan</th>
-                <th data-sort="saldo" class="num">Saldo</th>
+                <?php if ($tab): ?><th data-sort="saldo" class="num">Saldo</th><?php endif; ?>
                 <th>Status</th>
                 <?php if ($manage): ?><th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th><?php endif; ?>
             </tr></thead>
@@ -107,13 +108,13 @@ $this->endSection(); ?>
                 <div class="field" data-field="no_urut">
                     <label class="label" for="sd-urut">No. Urut</label>
                     <input class="input" id="sd-urut" name="no_urut" inputmode="numeric" maxlength="4" autocomplete="off">
-                    <span class="hint">Dipakai pada cetakan rekap.</span>
+                    <?php if ($tab): ?><span class="hint">Dipakai pada cetakan rekap.</span><?php endif; ?>
                     <span class="field-error" id="err-no_urut"></span>
                 </div>
                 <div class="field" data-field="dawis_blok">
                     <label class="label" for="sd-dawis">Dawis / Blok</label>
                     <input class="input" id="sd-dawis" name="dawis_blok" maxlength="100" autocomplete="off">
-                    <span class="hint">Dipakai pada cetakan rekap.</span>
+                    <?php if ($tab): ?><span class="hint">Dipakai pada cetakan rekap.</span><?php endif; ?>
                     <span class="field-error" id="err-dawis_blok"></span>
                 </div>
                 <div class="field span-2" data-field="status" id="sd-status-field" hidden>

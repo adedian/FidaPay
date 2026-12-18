@@ -25,7 +25,7 @@
     super_admin: 'Akses penuh, termasuk pengguna, pengaturan, dan saklar Menu Tabungan.',
     super_admin2: 'Sama seperti Super Admin, tetapi tidak dapat menyalakan/mematikan Menu Tabungan dan tidak dapat mengelola akun Super Admin.',
     admin: 'Ubah/hapus transaksi, kelola santri, ekspor laporan, audit log.',
-    operator: 'Mencatat & melihat tabungan, santri, laporan (tanpa ekspor).'
+    operator: 'Mencatat & melihat pembayaran, tagihan, dan santri (tanpa ekspor).'
   };
 
   function fmtLogin(s) {

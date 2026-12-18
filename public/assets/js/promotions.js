@@ -101,7 +101,7 @@
       var nm = el('td', null, null, tr); el('div', 'cell-main', s.name, nm);
       if (s.nis) { el('div', 'cell-sub', 'NIS ' + s.nis, nm); }
       var kc = el('td', 'nowrap', null, tr); el('span', 'badge badge-outline', info.jenjang, kc); kc.appendChild(document.createTextNode(' ')); el('span', 'cell-main', info.kelas, kc);
-      el('td', 'num amt', App.rupiah(s.saldo), tr);
+      if (App.tabunganOn()) { el('td', 'num amt', App.rupiah(s.saldo), tr); }
       var st = el('td', null, null, tr); var box = el('div', 'promo-status', null, st);
       el('span', 'badge badge-muted', 'Belum Diproses', box).dataset.state = '1';
       var seg = el('div', 'segmented', null, box); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Status ' + s.name);

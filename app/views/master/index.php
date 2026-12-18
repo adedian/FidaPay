@@ -239,7 +239,7 @@ $links = [
 <section class="tab-panel" id="panel-jenjang" role="tabpanel" aria-labelledby="tab-jenjang" hidden>
     <div class="alert alert-warning" id="lv-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel jenjang belum tersedia di database ini. Jalankan migrasi <b>005_jenjang_tahun_ajaran</b> terlebih dahulu.</div></div>
     <div class="cluster-between master-bar">
-        <p class="muted master-bar-text">Jenjang menentukan pilihan di Data Santri, Tabungan, dan laporan, serta urutan kelas saat Kenaikan Kelas. Setiap jenjang punya aturan kelas sendiri dan tujuan setelah kelas terakhir (jenjang berikutnya atau lulus).</p>
+        <p class="muted master-bar-text">Jenjang menentukan pilihan di Data Santri<?= feature_enabled('tabungan') ? ', Tabungan, dan laporan' : ', tagihan, dan pembayaran' ?>, serta urutan kelas saat Kenaikan Kelas. Setiap jenjang punya aturan kelas sendiri dan tujuan setelah kelas terakhir (jenjang berikutnya atau lulus).</p>
         <button type="button" class="btn btn-primary" id="lv-add"><?= icon('plus') ?>Tambah Jenjang</button>
     </div>
     <section class="card card-flush" aria-label="Daftar jenjang">

@@ -79,7 +79,7 @@
       el('td', 'num tabular', s.no_urut == null ? '–' : String(s.no_urut), tr);
       el('td', s.dawis_blok ? null : 'muted', s.dawis_blok || '–', tr);
       feeLines(el('td', 'fee-lines', null, tr), s);
-      el('td', 'num amt', App.rupiah(s.saldo), tr);
+      if (App.tabunganOn()) { el('td', 'num amt', App.rupiah(s.saldo), tr); }
       var st = el('td', null, null, tr);
       el('span', 'badge ' + (s.status === 'aktif' ? 'badge-success' : 'badge-muted'), s.status === 'aktif' ? 'Aktif' : 'Nonaktif', st);
       if (canManage) {
@@ -121,7 +121,7 @@
 
   /** Cetak massal hanya untuk satu jenjang/kelas (mencegah tercetaknya seluruh santri tanpa sengaja). */
   function updatePrintLink() {
-    var b = $('#btn-print-class'); if (!b) { return; }
+    var b = $('#btn-print-class'); if (!b || !App.tabunganOn()) { return; }
     var show = !!(state.jenjang || state.kelas); b.hidden = !show;
     if (show) {
       var p = new URLSearchParams(); if (state.jenjang) { p.set('jenjang', state.jenjang); } if (state.kelas) { p.set('kelas', state.kelas); }
@@ -236,10 +236,11 @@
         .catch(function (e) { App.toast('error', e.message); });
     };
     if (!off) { go(); return; }
-    var details = [{ label: 'Santri', value: s.name }, { label: 'Kelas', value: s.jenjang + ' ' + s.kelas }, { label: 'Saldo saat ini', value: App.rupiah(s.saldo), total: true }];
+    var details = [{ label: 'Santri', value: s.name }, { label: 'Kelas', value: s.jenjang + ' ' + s.kelas }];
+    if (App.tabunganOn()) { details.push({ label: 'Saldo saat ini', value: App.rupiah(s.saldo), total: true }); }
     App.confirm({
       title: 'Nonaktifkan santri?',
-      message: 'Santri nonaktif tidak muncul pada transaksi baru. Riwayat dan saldo tetap tersimpan' + (s.saldo > 0 ? ', dan saldo yang tersisa tidak hilang.' : '.'),
+      message: App.tabunganOn() ? 'Santri nonaktif tidak muncul pada transaksi baru. Riwayat dan saldo tetap tersimpan' + (s.saldo > 0 ? ', dan saldo yang tersisa tidak hilang.' : '.') : 'Santri nonaktif tidak muncul pada transaksi baru. Riwayat tagihan dan pembayarannya tetap tersimpan.',
       details: details, confirmText: 'Nonaktifkan', tone: 'danger'
     }).then(function (yes) { if (yes) { go(); } });
   }
@@ -253,13 +254,14 @@
       labelOf: function (s) { return s.name; },
       title: 'Hapus Data?',
       message: function (p) {
-        return 'Anda memilih ' + p.length + ' santri. Santri akan diarsipkan (tidak tampil lagi); data, riwayat kelas, dan transaksi tabungannya tetap tersimpan. ' +
-          'Santri yang masih memiliki saldo tidak akan dihapus. Apakah Anda yakin?';
+        return App.tabunganOn()
+          ? 'Anda memilih ' + p.length + ' santri. Santri akan diarsipkan (tidak tampil lagi); data, riwayat kelas, dan transaksi tabungannya tetap tersimpan. Santri yang masih memiliki saldo tidak akan dihapus. Apakah Anda yakin?'
+          : 'Anda memilih ' + p.length + ' santri. Santri akan diarsipkan (tidak tampil lagi); data, riwayat kelas, tagihan, dan pembayarannya tetap tersimpan. Apakah Anda yakin?';
       },
       details: function (p) {
         var withSaldo = p.filter(function (s) { return s.saldo !== 0; }).length;
         var rows = [{ label: 'Santri dipilih', value: String(p.length) }];
-        if (withSaldo) { rows.push({ label: 'Masih bersaldo (akan dilewati)', value: String(withSaldo), total: true }); }
+        if (withSaldo && App.tabunganOn()) { rows.push({ label: 'Masih bersaldo (akan dilewati)', value: String(withSaldo), total: true }); }
         return rows;
       },
       remove: function (ids) { return App.api('api/students/bulk-delete', { method: 'POST', data: { ids: ids } }); },

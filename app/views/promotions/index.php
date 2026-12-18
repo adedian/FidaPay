@@ -2,7 +2,8 @@
 /** @var array $initial  hasil PromotionService::options() */
 $this->set('title', 'Kenaikan Kelas');
 $this->set('heading', 'Kenaikan Kelas');
-$this->set('lead', 'Proses per kelas: tinjau daftar santri, tentukan Naik atau Tidak Naik, konfirmasi, lalu proses. Transaksi tabungan tidak berubah.');
+$tab = feature_enabled('tabungan');
+$this->set('lead', 'Proses per kelas: tinjau daftar santri, tentukan Naik atau Tidak Naik, konfirmasi, lalu proses.' . ($tab ? ' Transaksi tabungan tidak berubah.' : ' Tagihan dan pembayaran tidak berubah.'));
 ?>
 <section class="card" aria-labelledby="pick-title">
     <div class="card-head"><h2 id="pick-title">1. Pilih kelas</h2></div>
@@ -42,7 +43,7 @@ $this->set('lead', 'Proses per kelas: tinjau daftar santri, tentukan Naik atau T
         <?= icon('info') ?><div></div>
     </div>
     <div class="alert alert-warning promo-note" id="grad-note" role="note" hidden>
-        <?= icon('graduation-cap') ?><div><b>Kelas 6 SD:</b> memilih <b>Naik</b> berarti santri <b>lulus</b> dan menjadi <b>alumni</b> (tidak ada kelas 7). Saldo dan seluruh riwayat transaksinya tetap tersimpan di menu Tabungan Alumni.</div>
+        <?= icon('graduation-cap') ?><div><b>Kelas 6 SD:</b> memilih <b>Naik</b> berarti santri <b>lulus</b> dan menjadi <b>alumni</b> (tidak ada kelas 7). <?= $tab ? 'Saldo dan seluruh riwayat transaksinya tetap tersimpan di menu Tabungan Alumni.' : 'Seluruh riwayat tagihan dan pembayarannya tetap tersimpan.' ?></div>
     </div>
 
     <div id="review-body">
@@ -59,7 +60,7 @@ $this->set('lead', 'Proses per kelas: tinjau daftar santri, tentukan Naik atau T
                     <th class="col-check" data-stack="check"><span class="sr-only">Pilih</span></th>
                     <th data-stack="title">Nama</th>
                     <th>Kelas Sekarang</th>
-                    <th class="num">Saldo</th>
+                    <?php if ($tab): ?><th class="num">Saldo</th><?php endif; ?>
                     <th data-stack="full">Status</th>
                 </tr></thead>
                 <tbody id="tbody"></tbody>

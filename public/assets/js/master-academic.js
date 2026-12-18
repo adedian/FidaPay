@@ -165,7 +165,7 @@
     if (l.can_delete) { return null; }
     var why = [];
     if (l.students > 0) { why.push(l.students + ' santri'); }
-    if (l.tx > 0) { why.push(l.tx + ' transaksi tabungan'); }
+    if (l.tx > 0) { why.push(l.tx + (App.tabunganOn() ? ' transaksi tabungan' : ' riwayat transaksi')); }
     if (l.next_from && l.next_from.length) { return 'Jenjang ini menjadi jenjang tujuan dari ' + l.next_from.join(', ') + '. Ubah dulu aturan "setelah kelas terakhir" jenjang tersebut.'; }
     if (!why.length && levels.length <= 1) { return 'Jenjang terakhir tidak dapat dihapus.'; }
     return 'Jenjang ini masih dipakai' + (why.length ? ' (' + why.join(', ') + ')' : ' pada riwayat kenaikan kelas') + ', jadi tidak dapat dihapus agar data tetap utuh.';
@@ -173,7 +173,7 @@
   function deleteLevel(l) {
     U.removeFlow({
       title: 'Hapus jenjang?', message: 'Jenjang ini belum dipakai santri maupun transaksi. Penghapusan tidak dapat dibatalkan.',
-      details: [{ label: 'Jenjang', value: l.code + ' — ' + l.name }, { label: 'Santri tercatat', value: String(l.students) }, { label: 'Transaksi tabungan', value: String(l.tx) }],
+      details: [{ label: 'Jenjang', value: l.code + ' — ' + l.name }, { label: 'Santri tercatat', value: String(l.students) }, { label: App.tabunganOn() ? 'Transaksi tabungan' : 'Riwayat transaksi', value: String(l.tx) }],
       blocked: levelBlockReason(l),
       deactivate: l.is_active && levels.length > 1 ? function () { return deactivateLevel(l); } : null,
       request: function () { return App.api('api/master/levels/' + l.id, { method: 'DELETE' }); },
