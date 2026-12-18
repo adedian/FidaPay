@@ -8,6 +8,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\AuditLog;
+use App\Models\Invoice;
 use App\Models\Receipt;
 use App\Models\Report;
 use App\Models\Student;
@@ -54,6 +55,24 @@ final class PrintController extends Controller
             'back'    => ['/pembayaran/' . $id, 'Detail Pembayaran'],
             'action'  => url('/print/pembayaran/' . $id),
             'logRef'  => 'pembayaran:' . $id,
+        ], 'layouts/print');
+    }
+
+    /** GET /print/tagihan/{id} — Lembar Tagihan (satu tagihan beserta riwayat pembayarannya) */
+    public function invoice(Request $request, int $id): Response
+    {
+        $invoice = Invoice::find($id);
+        if ($invoice === null) {
+            throw new HttpException(404);
+        }
+        $user = Auth::user();
+        return $this->view('print/tagihan', [
+            'invoice' => $invoice,
+            'meta'    => !empty($request->query('meta')),
+            'by'      => (string) $user['name'],
+            'back'    => ['/tagihan/' . $id, 'Detail Tagihan'],
+            'action'  => url('/print/tagihan/' . $id),
+            'logRef'  => 'tagihan:' . $id,
         ], 'layouts/print');
     }
 
@@ -130,6 +149,14 @@ final class PrintController extends Controller
             $pay = can('payments.view') ? Receipt::find((int) $m[1]) : null;
             if ($pay !== null) {
                 AuditLog::record('Mencetak', 'Cetak', $pay['code'], 'Bukti Pembayaran — ' . $pay['student']['name'] . ' oleh ' . $user['name']);
+                return $this->success(null, 'Tercatat');
+            }
+            return $this->error('Referensi cetak tidak dikenal.', 422);
+        }
+        if (preg_match('/^tagihan:(\d+)$/', $ref, $m)) {
+            $inv = can('payments.view') ? Invoice::find((int) $m[1]) : null;
+            if ($inv !== null) {
+                AuditLog::record('Mencetak', 'Cetak', $inv['code'], 'Tagihan — ' . $inv['student'] . ' oleh ' . $user['name']);
                 return $this->success(null, 'Tercatat');
             }
             return $this->error('Referensi cetak tidak dikenal.', 422);

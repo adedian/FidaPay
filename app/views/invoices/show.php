@@ -11,6 +11,7 @@ $this->section('topbar'); ?>
 
 $this->section('actions'); ?>
     <?php if ($initial['can_create']): ?><a class="btn btn-primary" id="act-pay" href="<?= e(url('/pembayaran/tambah?student_id=' . $inv['student_id'] . '&item=' . $inv['id'])) ?>" hidden><?= icon('banknote') ?>Bayar Tagihan</a><?php endif; ?>
+    <a class="btn btn-secondary" href="<?= e(url('/print/tagihan/' . $inv['id'])) ?>" id="act-print"><?= icon('printer') ?>Cetak</a>
     <?php if ($initial['can_edit']): ?><a class="btn btn-secondary" href="<?= e(url('/tagihan/' . $inv['id'] . '/ubah')) ?>"><?= icon('pencil') ?>Ubah</a><?php endif; ?>
     <?php if ($initial['can_delete']): ?><button type="button" class="btn btn-secondary" id="act-delete"><?= icon('trash') ?>Hapus</button><?php endif; ?>
 <?php $this->endSection(); ?>
