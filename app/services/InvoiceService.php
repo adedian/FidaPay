@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Models\AuditLog;
 use App\Models\Invoice;
 use App\Models\PaymentCategory;
+use App\Models\Student;
 use App\Models\StudentFee;
 use App\Models\SyncState;
 use DateTimeImmutable;
@@ -229,6 +230,8 @@ final class InvoiceService
             $f['page'] = $pages;
             $res = Invoice::paginate($f, $f['sort'], $f['dir'], $f['page'], $f['per_page']);
         }
+        // Santri terpilih di kolom Cari (dropdown): dikirim agar kolom bisa diisi ulang saat halaman dibuka dengan ?student_id=
+        $st = $f['student_id'] > 0 ? Student::find($f['student_id']) : null;
         return [
             'rev'     => $rev,
             'items'   => $res['items'],
@@ -238,6 +241,7 @@ final class InvoiceService
             'pages'   => $pages,
             'filters' => $f,
             'options' => ['years' => Invoice::periodYears()],
+            'student' => $st ? ['id' => $st['id'], 'name' => $st['name'], 'nis' => $st['nis'], 'code' => $st['code'], 'jenjang' => $st['jenjang'], 'kelas' => $st['kelas']] : null,
         ];
     }
 

@@ -19,7 +19,7 @@ $this->endSection(); ?>
         <label class="label" for="f-q">Cari</label>
         <div class="input-icon">
             <?= icon('search') ?>
-            <input class="input" type="search" id="f-q" placeholder="Nama santri, NIS, atau nomor tagihan" maxlength="100">
+            <input class="input" type="text" id="f-q" placeholder="Nama santri, NIS, atau nomor tagihan" maxlength="100">
         </div>
     </div>
     <div class="field">
@@ -108,6 +108,7 @@ $this->endSection(); ?>
 <script type="application/json" id="inv-list-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
+<script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
 <script src="<?= e(asset('js/invoices-list.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

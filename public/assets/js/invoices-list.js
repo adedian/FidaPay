@@ -20,7 +20,7 @@
 
   var F = raw.filters;
   var state = {
-    q: F.q, category: F.category, status: F.status, month: F.month, year: F.year, from: F.from, to: F.to,
+    q: F.q, student_id: F.student_id || 0, category: F.category, status: F.status, month: F.month, year: F.year, from: F.from, to: F.to,
     sort: F.sort, dir: F.dir, page: F.page, per_page: F.per_page
   };
   var data = raw, options = raw.options, lastIds = null, fresh = {}, ctrl = null, seq = 0;
@@ -47,7 +47,7 @@
 
   function queryString() {
     var p = new URLSearchParams();
-    ['q', 'category', 'status', 'month', 'year', 'from', 'to'].forEach(function (k) { if (state[k]) { p.set(k, state[k]); } });
+    ['q', 'student_id', 'category', 'status', 'month', 'year', 'from', 'to'].forEach(function (k) { if (state[k]) { p.set(k, state[k]); } });
     if (!(state.sort === 'date' && state.dir === 'desc')) { p.set('sort', state.sort); p.set('dir', state.dir); }
     if (state.page > 1) { p.set('page', state.page); }
     if (state.per_page !== 25) { p.set('per_page', state.per_page); }
@@ -76,7 +76,7 @@
     var has = data.items.length > 0;
     wrap.hidden = !has; empty.hidden = has;
     if (!has) {
-      var filtered = state.q || state.category || state.status || state.month || state.year || state.from || state.to;
+      var filtered = state.q || state.student_id || state.category || state.status || state.month || state.year || state.from || state.to;
       $('#empty-title').textContent = filtered ? 'Tidak ada tagihan yang cocok' : 'Belum ada tagihan';
       $('#empty-text').textContent = filtered ? 'Coba ubah atau hapus sebagian filter.' : 'Buat tagihan SPP, antar jemput, atau tagihan lain untuk santri.';
       var cta = $('#empty-cta'); if (cta) { cta.hidden = !!filtered; }
@@ -157,7 +157,24 @@
   syncControls(); render();
 
   function bind(c, key, num) { c.addEventListener('change', function () { state[key] = num ? (parseInt(c.value, 10) || 0) : c.value; state.page = 1; load(); }); }
-  ctl.q.addEventListener('input', App.debounce(function () { state.q = ctl.q.value.trim(); state.page = 1; load(); }, 260));
+  /* Kolom Cari berupa dropdown santri: klik/ketik, pilih santri → daftar langsung difilter ke santri itu (student_id).
+   * Mengetik bebas tanpa memilih tetap mencari berdasarkan potongan teks (nama, NIS, atau nomor tagihan) seperti sebelumnya. */
+  var studentCombo = App.Combobox(ctl.q, {
+    fetch: function (q, signal) { return App.api('api/students/search?status=semua&limit=10&q=' + encodeURIComponent(q), { signal: signal }).then(function (r) { return r.data.items; }); },
+    render: function (s) {
+      var kelas = (s.jenjang + ' ' + s.kelas).trim();
+      return { title: s.name, sub: (kelas ? kelas + ' • ' : '') + 'NIS ' + (s.nis || s.code) + (s.status === 'nonaktif' ? ' • nonaktif' : '') };
+    },
+    display: function (s) { return s.name; },
+    emptyText: 'Tidak ada santri yang cocok.',
+    onSelect: function (s) { state.student_id = s.id; state.q = ''; state.page = 1; load(); },
+    onClear: function () {
+      state.student_id = 0;
+      if (ctl.q.value.trim() === '') { state.q = ''; state.page = 1; load(); } // tombol hapus; bila sedang mengetik, pencarian teks di bawah yang memuat ulang
+    }
+  });
+  if (raw.student) { studentCombo.setValue(raw.student); }
+  ctl.q.addEventListener('input', App.debounce(function () { if (studentCombo.value) { return; } state.q = ctl.q.value.trim(); state.page = 1; load(); }, 260));
   $('#filters').addEventListener('submit', function (e) { e.preventDefault(); });
   bind(ctl.category, 'category'); bind(ctl.status, 'status'); bind(ctl.month, 'month', true); bind(ctl.year, 'year', true);
   bind(ctl.from, 'from'); bind(ctl.to, 'to');
@@ -174,9 +191,9 @@
   if (filterCount() > 0) { toolbar.classList.add('is-open'); toggle.setAttribute('aria-expanded', 'true'); }
 
   $('#f-reset').addEventListener('click', function () {
-    state.q = ''; state.category = ''; state.status = ''; state.month = 0; state.year = 0; state.from = ''; state.to = '';
+    state.q = ''; state.student_id = 0; studentCombo.clear(); state.category = ''; state.status = ''; state.month = 0; state.year = 0; state.from = ''; state.to = '';
     state.sort = 'date'; state.dir = 'desc'; state.page = 1;
-    syncControls(); sorter.paint(); load(); ctl.q.focus();
+    syncControls(); sorter.paint(); load();
   });
 
   App.watch(['payments', 'students'], function () { return load({ background: true }); }, data.rev);
