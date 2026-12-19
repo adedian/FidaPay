@@ -98,6 +98,7 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/print/pembayaran/{id:int}', [PrintController::class, 'payment'], ['can:payments.view']);
     $router->get('/print/tagihan/{id:int}', [PrintController::class, 'invoice'], ['can:payments.view']);
     $router->get('/print/laporan-pembayaran', [PrintController::class, 'paymentsReport'], ['can:payments.view']);
+    $router->get('/print/mutasi', [PrintController::class, 'mutations'], ['can:payments.view']);
     $router->get('/print/rekap-tarif', [RecapController::class, 'printTarif'], ['can:payments.view']);
     $router->get('/print/rekap-tagihan', [RecapController::class, 'printAll'], ['can:payments.view']);
     $router->get('/print/rekap-tagihan/{id:int}', [RecapController::class, 'printStudent'], ['can:payments.view']);

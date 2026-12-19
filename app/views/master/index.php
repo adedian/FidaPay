@@ -292,7 +292,7 @@ $links = [
 <section class="tab-panel" id="panel-rekening" role="tabpanel" aria-labelledby="tab-rekening" hidden>
     <div class="alert alert-warning" id="ac-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel rekening belum tersedia di database ini. Jalankan migrasi <b>008_tagihan_pembayaran_rekening</b> dan <b>010_tipe_kas_bank</b> terlebih dahulu.</div></div>
     <div class="cluster-between master-bar">
-        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Isi <b>Saldo Awal</b> tiap kas/rekening di sini; saldo = saldo awal + pembayaran santri + pemasukan − pengeluaran (lihat menu <b>Mutasi Kas &amp; Bank</b>). <b>Atur Saldo</b> dipakai untuk koreksi. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
+        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Isi <b>Saldo Awal</b> tiap kas/rekening di sini; saldo = saldo awal + pembayaran santri + pemasukan − pengeluaran (lihat menu <b>Mutasi</b>). <b>Atur Saldo</b> dipakai untuk koreksi. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
         <button type="button" class="btn btn-primary" id="ac-add"><?= icon('plus') ?>Tambah Kas / Rekening</button>
     </div>
     <section class="card card-flush" aria-label="Daftar rekening">

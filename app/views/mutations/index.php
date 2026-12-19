@@ -1,7 +1,7 @@
 <?php
 /** @var array $initial hasil MutationService::pageData(): rows, summary, accounts, banks, categories, filters, can_* */
-$this->set('title', 'Mutasi Kas & Bank');
-$this->set('heading', 'Mutasi Kas & Bank');
+$this->set('title', 'Mutasi');
+$this->set('heading', 'Mutasi');
 $this->set('lead', 'Pemasukan dan pengeluaran tiap kas/rekening, dimulai dari saldo awal. Pembayaran santri masuk otomatis; pemasukan/pengeluaran lain dicatat di sini.');
 
 $this->section('topbar'); ?>
@@ -9,6 +9,7 @@ $this->section('topbar'); ?>
 <?php $this->endSection();
 
 $this->section('actions'); ?>
+    <a class="btn btn-secondary" id="btn-print-mut" href="<?= e(url('/print/mutasi')) ?>" title="Pratinjau cetak sesuai filter yang sedang dipakai"><?= icon('printer') ?>Cetak</a>
 <?php if ($initial['can_export']): ?>
     <a class="btn btn-secondary" id="btn-export-xlsx" href="<?= e(url('/api/mutations/export?format=xlsx')) ?>" title="Unduh sesuai filter yang sedang dipakai"><?= icon('download') ?>Excel</a>
     <a class="btn btn-secondary" id="btn-export-pdf" href="<?= e(url('/api/mutations/export?format=pdf')) ?>" title="Unduh sesuai filter yang sedang dipakai"><?= icon('download') ?>PDF</a>

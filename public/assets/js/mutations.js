@@ -121,6 +121,7 @@
     ['q', 'dir', 'src', 'category', 'from', 'to'].forEach(function (k) { if (state[k]) { p.set(k, state[k]); } });
     if (state.account) { p.set('account', state.account); }
     var qs = p.toString();
+    var pr = $('#btn-print-mut'); if (pr) { pr.href = App.url('print/mutasi') + (qs ? '?' + qs : ''); }
     ['xlsx', 'pdf'].forEach(function (f) { var a = $('#btn-export-' + f); if (a) { a.href = App.url('api/mutations/export') + '?format=' + f + (qs ? '&' + qs : ''); } });
   }
 

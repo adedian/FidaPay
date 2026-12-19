@@ -152,6 +152,12 @@
 .pay-table th, .pay-table td { overflow-wrap: anywhere; padding: 4px 6px; }
 .pay-table .ctr { text-align: center; }
 .pay-table .nowrap { white-space: nowrap; }
+.mut-table { table-layout: fixed; font-size: 9pt; }
+.mut-table col.c-no { width: 5%; } .mut-table col.c-tgl { width: 10%; } .mut-table col.c-kode { width: 18%; } .mut-table col.c-via { width: 11%; }
+.mut-table col.c-ura { width: 22%; } .mut-table col.c-nom { width: 11%; } .mut-table col.c-sal { width: 12%; }
+.mut-table th, .mut-table td { overflow-wrap: anywhere; padding: 3px 5px; }
+.mut-table .ctr { text-align: center; } .mut-table .nowrap { white-space: nowrap; } .mut-table small { display: block; color: #444; font-size: 8pt; }
+.mut-table tfoot { display: table-row-group; } .mut-table tr.row-open td { background: #F5F5F5; font-weight: 700; }
 .pay-table tfoot { display: table-row-group; } /* total hanya di akhir laporan, tidak berulang tiap halaman */
 
 /* Rekap Tarif Transaksi (A4 lanskap) & Rekap Tagihan Santri */
