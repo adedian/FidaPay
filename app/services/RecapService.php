@@ -255,6 +255,68 @@ final class RecapService
         return ['student' => $student, 'invoices' => $inv, 'sum' => $sum, 'filters' => $f];
     }
 
+    /** Batas kartu per sekali cetak massal (menjaga ukuran halaman & memori). */
+    public const KARTU_MAX = 200;
+
+    /** @return array{n:int,due:int,paid:int,sisa:int,status:string} */
+    private static function sumInvoices(array $inv): array
+    {
+        $s = ['n' => count($inv), 'due' => (int) array_sum(array_column($inv, 'due')), 'paid' => (int) array_sum(array_column($inv, 'paid'))];
+        $s['sisa'] = max(0, $s['due'] - $s['paid']);
+        $s['status'] = $s['n'] === 0 ? 'tanpa_tagihan' : Invoice::status($s['due'], $s['paid']);
+        return $s;
+    }
+
+    /**
+     * Kartu satu santri: identitas, tarif (Master Data), dan tagihan sesuai filter.
+     * @return array{card:array,filters:array}|null
+     */
+    public static function kartuOne(int $id, array $query): ?array
+    {
+        $d = self::santriDetail($id, $query);
+        if ($d === null) {
+            return null;
+        }
+        $s = $d['student'];
+        return [
+            'card' => [
+                'id' => $s['id'], 'name' => $s['name'], 'nis' => $s['nis'], 'code' => $s['code'], 'jenjang' => $s['jenjang'], 'kelas' => $s['kelas'],
+                'student_status' => $s['status'], 'fees' => $s['fees'] ?? [], 'invoices' => $d['invoices'], 'sum' => $d['sum'],
+            ],
+            'filters' => $d['filters'],
+        ];
+    }
+
+    /**
+     * Kartu semua santri yang lolos filter Rekap Tagihan Santri (maks. KARTU_MAX). Tagihan tiap kartu mengikuti
+     * filter kategori/periode; filter status di sini menyaring SANTRI-nya, bukan baris tagihan.
+     * @return array{cards:array,filters:array,total:int,capped:bool}
+     */
+    public static function kartuAll(array $query): array
+    {
+        $d = self::santri($query);
+        $f = $d['filters'];
+        $rows = $d['rows'];
+        $capped = count($rows) > self::KARTU_MAX;
+        $rows = array_slice($rows, 0, self::KARTU_MAX);
+        $ids = array_column($rows, 'id');
+
+        $fInv = $f;
+        $fInv['status'] = '';
+        $inv  = Recap::invoicesForStudents($ids, $fInv);
+        $fees = \App\Models\StudentFee::forStudents($ids);
+
+        $cards = [];
+        foreach ($rows as $r) {
+            $list = $inv[$r['id']] ?? [];
+            $cards[] = [
+                'id' => $r['id'], 'name' => $r['name'], 'nis' => $r['nis'], 'code' => $r['code'], 'jenjang' => $r['jenjang'], 'kelas' => $r['kelas'],
+                'student_status' => $r['student_status'], 'fees' => $fees[$r['id']] ?? [], 'invoices' => $list, 'sum' => self::sumInvoices($list),
+            ];
+        }
+        return ['cards' => $cards, 'filters' => $f, 'total' => count($d['rows']), 'capped' => $capped];
+    }
+
     public static function santriTable(array $query, string $by): array
     {
         $d = self::santri($query);

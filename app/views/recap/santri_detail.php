@@ -16,7 +16,8 @@ $this->set('back', ['url' => '/rekap/tagihan' . ($backQs !== '' ? '?' . $backQs 
 $qs = $query !== '' ? '?' . $query : '';
 
 $this->section('actions'); ?>
-<a class="btn btn-primary" href="<?= e(url('/print/rekap-tagihan/' . $s['id']) . $qs) ?>" target="_blank" rel="noopener"><?= icon('printer') ?>Cetak Santri Ini</a>
+<a class="btn btn-secondary" href="<?= e(url('/print/rekap-tagihan/' . $s['id']) . $qs) ?>" target="_blank" rel="noopener"><?= icon('printer') ?>Cetak Rekap</a>
+<a class="btn btn-primary" href="<?= e(url('/print/kartu-tagihan/' . $s['id']) . $qs) ?>" target="_blank" rel="noopener"><?= icon('file-text') ?>Cetak Kartu</a>
 <?php $this->endSection(); ?>
 
 <div class="grid grid-4 hist-stats" aria-label="Ringkasan santri">

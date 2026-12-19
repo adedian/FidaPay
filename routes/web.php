@@ -100,6 +100,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/print/rekap-tarif', [RecapController::class, 'printTarif'], ['can:payments.view']);
     $router->get('/print/rekap-tagihan', [RecapController::class, 'printAll'], ['can:payments.view']);
     $router->get('/print/rekap-tagihan/{id:int}', [RecapController::class, 'printStudent'], ['can:payments.view']);
+    $router->get('/print/kartu-tagihan', [RecapController::class, 'printCards'], ['can:payments.view']);
+    $router->get('/print/kartu-tagihan/{id:int}', [RecapController::class, 'printCard'], ['can:payments.view']);
     $router->get('/print/rekap/{id:int}', [PrintController::class, 'rekap'], ['feature:tabungan', 'can:savings.view']);
     $router->get('/print/rekap', [PrintController::class, 'batch'], ['feature:tabungan', 'can:students.view', 'can:savings.view']);
     $router->get('/print/laporan', [PrintController::class, 'laporan'], ['feature:tabungan', 'can:reports.view']);

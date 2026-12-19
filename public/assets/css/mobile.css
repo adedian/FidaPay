@@ -105,6 +105,7 @@ body.kbd-open .main { padding-bottom: 0; }
 .sheet-user-meta span { font-size: var(--text-sm); color: var(--muted); }
 .sheet-close { flex: none; background: var(--surface-2); border-radius: 50%; width: 40px; min-height: 40px; height: 40px; }
 .sheet-foot { display: block; flex: none; padding: 10px 16px calc(12px + var(--safe-b)); border-top: 1px solid var(--line); background: var(--surface); }
+.sheet-install { margin-bottom: 10px; }
 .sheet-logout { color: var(--danger-700); border-color: var(--danger-200); }
 .sheet-logout:hover { background: var(--danger-50); color: var(--danger-700); border-color: var(--danger-200); }
 
@@ -159,7 +160,7 @@ body.kbd-open .main { padding-bottom: 0; }
 .textarea { padding: var(--space-3) var(--space-4); }
 .input, .select { padding-inline: var(--space-4); }
 .select { padding-right: 2.75rem; }
-.input-icon > .input { padding-left: 2.75rem; }
+.input-icon > .input, .input-icon > .combo > .input { padding-left: 2.75rem; }
 .input-icon > .icon { left: 16px; }
 .input-group .affix { border-radius: 14px 0 0 14px; padding-inline: var(--space-4); }
 .input-group .input { border-radius: 0 14px 14px 0; }

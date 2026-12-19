@@ -205,6 +205,14 @@ final class PrintController extends Controller
             AuditLog::record('Mencetak', 'Cetak', null, $what . ' oleh ' . $user['name']);
             return $this->success(null, 'Tercatat');
         }
+        if ($ref === 'kartu-tagihan' || preg_match('/^kartu-tagihan:(\d+)$/', $ref, $m)) {
+            if (!can('payments.view')) {
+                return $this->error('Anda tidak memiliki akses.', 403);
+            }
+            $what = $ref === 'kartu-tagihan' ? 'Kartu Tagihan Santri (semua)' : 'Kartu Tagihan Santri — ' . (Student::find((int) $m[1])['name'] ?? '#' . $m[1]);
+            AuditLog::record('Mencetak', 'Cetak', null, $what . ' oleh ' . $user['name']);
+            return $this->success(null, 'Tercatat');
+        }
         if (preg_match('/^tagihan:(\d+)$/', $ref, $m)) {
             $inv = can('payments.view') ? Invoice::find((int) $m[1]) : null;
             if ($inv !== null) {

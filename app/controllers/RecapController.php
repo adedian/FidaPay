@@ -152,6 +152,49 @@ final class RecapController extends Controller
         ], 'layouts/print');
     }
 
+    /** GET /print/kartu-tagihan — satu kartu per santri untuk semua santri hasil filter (satu kartu per halaman) */
+    public function printCards(Request $request): Response
+    {
+        $k = RecapService::kartuAll($request->query());
+        $f = $k['filters'];
+        $user = Auth::user();
+        return $this->view('print/kartu_tagihan', [
+            'cards'  => $k['cards'],
+            'total'  => $k['total'],
+            'capped' => $k['capped'],
+            'filter' => RecapService::filterLabel($f, true),
+            'p'      => ['from' => '', 'to' => '', 'rows' => 0, 'meta' => !empty($request->query('meta'))],
+            'by'     => (string) $user['name'],
+            'back'   => ['/rekap/tagihan' . (($q = self::qs($f, self::SANTRI_KEYS)) !== '' ? '?' . $q : ''), 'Rekap Tagihan Santri'],
+            'action' => url('/print/kartu-tagihan'),
+            'hidden' => array_filter($f, static fn ($v, $k2) => in_array($k2, self::SANTRI_KEYS, true) && $v !== '' && $v !== 0, ARRAY_FILTER_USE_BOTH),
+            'logRef' => 'kartu-tagihan',
+        ], 'layouts/print');
+    }
+
+    /** GET /print/kartu-tagihan/{id} — kartu satu santri */
+    public function printCard(Request $request, int $id): Response
+    {
+        $k = RecapService::kartuOne($id, $request->query());
+        if ($k === null) {
+            throw new HttpException(404);
+        }
+        $f = $k['filters'];
+        $user = Auth::user();
+        return $this->view('print/kartu_tagihan', [
+            'cards'  => [$k['card']],
+            'total'  => 1,
+            'capped' => false,
+            'filter' => RecapService::filterLabel($f, true),
+            'p'      => ['from' => '', 'to' => '', 'rows' => 0, 'meta' => !empty($request->query('meta'))],
+            'by'     => (string) $user['name'],
+            'back'   => ['/rekap/tagihan/' . $id . (($q = self::qs($f, self::INVOICE_KEYS)) !== '' ? '?' . $q : ''), 'Rincian santri'],
+            'action' => url('/print/kartu-tagihan/' . $id),
+            'hidden' => array_filter($f, static fn ($v, $k2) => in_array($k2, self::INVOICE_KEYS, true) && $v !== '' && $v !== 0, ARRAY_FILTER_USE_BOTH),
+            'logRef' => 'kartu-tagihan:' . $id,
+        ], 'layouts/print');
+    }
+
     /** GET /rekap/tagihan/export?format=xlsx|pdf */
     public function exportSantri(Request $request): Response
     {

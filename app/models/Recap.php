@@ -292,17 +292,51 @@ final class Recap
               ORDER BY p.payment_date, i.id",
             array_merge([$studentId], $prm)
         );
-        return array_map(static function (array $r): array {
-            $m = $r['period_month'] === null ? null : (int) $r['period_month'];
-            $y = $r['period_year'] === null ? null : (int) $r['period_year'];
-            $due = (int) $r['amount_due'];
-            $paid = min((int) $r['paid'], $due);
-            return [
-                'id' => (int) $r['id'], 'code' => (string) $r['payment_code'], 'date' => (string) $r['payment_date'], 'due_date' => $r['due_date'],
-                'category' => (string) $r['category'], 'category_label' => PaymentCategory::name((string) $r['category']),
-                'detail' => Invoice::detailLabel((string) $r['category'], $m, $y, $r['description']),
-                'due' => $due, 'paid' => $paid, 'sisa' => $due - $paid, 'status' => Invoice::status($due, (int) $r['paid']),
-            ];
-        }, $rows);
+        return array_map([self::class, 'invoiceRow'], $rows);
+    }
+
+    /**
+     * Tagihan banyak santri sekaligus (satu query) — dipakai cetak kartu massal.
+     * @param int[] $studentIds
+     * @return array<int,array<int,array<string,mixed>>> santri => daftar tagihan
+     */
+    public static function invoicesForStudents(array $studentIds, array $f): array
+    {
+        $studentIds = array_values(array_unique(array_map('intval', $studentIds)));
+        if ($studentIds === []) {
+            return [];
+        }
+        [$cond, $prm] = self::invoiceCond($f, true);
+        $in = implode(',', array_fill(0, count($studentIds), '?'));
+        $rows = Database::fetchAll(
+            "SELECT p.student_id, i.id, i.category, i.period_month, i.period_year, i.description, i.amount_due, i.due_date,
+                    p.payment_code, p.payment_date, COALESCE(pd.paid, 0) AS paid
+               FROM payment_items i
+               JOIN payments p ON p.id = i.payment_id AND p.deleted_at IS NULL
+               LEFT JOIN " . self::PAID . " pd ON pd.item_id = i.id
+              WHERE p.student_id IN ({$in}) AND {$cond}
+              ORDER BY p.student_id, p.payment_date, i.id",
+            array_merge($studentIds, $prm)
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['student_id']][] = self::invoiceRow($r);
+        }
+        return $out;
+    }
+
+    /** @return array<string,mixed> */
+    private static function invoiceRow(array $r): array
+    {
+        $m = $r['period_month'] === null ? null : (int) $r['period_month'];
+        $y = $r['period_year'] === null ? null : (int) $r['period_year'];
+        $due = (int) $r['amount_due'];
+        $paid = min((int) $r['paid'], $due);
+        return [
+            'id' => (int) $r['id'], 'code' => (string) $r['payment_code'], 'date' => (string) $r['payment_date'], 'due_date' => $r['due_date'],
+            'category' => (string) $r['category'], 'category_label' => PaymentCategory::name((string) $r['category']),
+            'detail' => Invoice::detailLabel((string) $r['category'], $m, $y, $r['description']),
+            'due' => $due, 'paid' => $paid, 'sisa' => $due - $paid, 'status' => Invoice::status($due, (int) $r['paid']),
+        ];
     }
 }

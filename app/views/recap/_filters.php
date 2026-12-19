@@ -16,11 +16,11 @@ $count = (int) (($f['month'] ?? 0) > 0) + (int) (($f['year'] ?? 0) > 0) + (int) 
     <?php if ($santri): ?>
     <div class="field field-grow">
         <label class="label" for="f-q">Nama santri</label>
-        <div class="input-icon"><?= icon('search') ?><input class="input" type="search" id="f-q" name="q" value="<?= e($f['q']) ?>" placeholder="Cari nama santri" maxlength="100"></div>
+        <div class="input-icon"><?= icon('search') ?><input class="input" type="text" id="f-q" name="q" value="<?= e($f['q']) ?>" placeholder="Cari / pilih nama santri" maxlength="100" data-pick="name"></div>
     </div>
     <div class="field">
         <label class="label" for="f-nis">NIS</label>
-        <input class="input" type="text" id="f-nis" name="nis" value="<?= e($f['nis']) ?>" placeholder="Cari NIS" maxlength="30">
+        <input class="input" type="text" id="f-nis" name="nis" value="<?= e($f['nis']) ?>" placeholder="Cari / pilih NIS" maxlength="30" data-pick="nis">
     </div>
     <?php endif; ?>
     <div class="field">

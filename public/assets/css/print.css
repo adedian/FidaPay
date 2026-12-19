@@ -173,3 +173,14 @@
 .rekap-tarif-table tfoot, .rekap-tagihan-table tfoot { display: table-row-group; }
 .rekap-tarif-table tbody { break-inside: auto; }
 .lap-summary th { width: 26%; }
+
+/* Kartu Tagihan & Tarif per santri (satu kartu per halaman) */
+.kartu-table { table-layout: fixed; font-size: 10pt; }
+.kartu-table th, .kartu-table td { overflow-wrap: anywhere; }
+.kartu-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
+.kartu-table .ctr { text-align: center; }
+.kartu-table tfoot { display: table-row-group; }
+.kartu-table tr { break-inside: avoid; }
+.kartu-tarif col.c-no { width: 6%; } .kartu-tarif col.c-kat { width: 24%; } .kartu-tarif col.c-ura { width: 44%; } .kartu-tarif col.c-rp { width: 26%; }
+.kartu-tagihan col.c-no { width: 5%; } .kartu-tagihan col.c-ket { width: 31%; } .kartu-tagihan col.c-tgl { width: 12%; }
+.kartu-tagihan col.c-rp { width: 13%; } .kartu-tagihan col.c-st { width: 13%; }

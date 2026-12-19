@@ -20,6 +20,7 @@ $qsAnd = $query !== '' ? '&' . $query : '';
 
 $this->section('actions'); ?>
 <a class="btn btn-secondary" href="<?= e(url('/print/rekap-tagihan') . $qs) ?>" target="_blank" rel="noopener"><?= icon('printer') ?>Cetak Semua</a>
+<a class="btn btn-secondary" href="<?= e(url('/print/kartu-tagihan') . $qs) ?>" target="_blank" rel="noopener" title="Satu kartu tagihan &amp; tarif per santri, satu kartu per halaman"><?= icon('file-text') ?>Cetak Kartu</a>
 <?php if ($canExport): ?>
 <div class="dropdown" data-dropdown>
     <button type="button" class="btn btn-primary" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false"><?= icon('download') ?>Ekspor<?= icon('chevron-down') ?></button>
@@ -75,7 +76,10 @@ $this->partial('recap/_filters', ['f' => $f, 'action' => url('/rekap/tagihan'), 
                     <td class="num amt" data-label="Total Dibayar"><?= e(rupiah($r['paid'])) ?></td>
                     <td class="num amt" data-label="Sisa"><?= e(rupiah($r['sisa'])) ?></td>
                     <td data-label="Status"><?= RecapService::statusBadge($r['status']) ?></td>
-                    <td class="col-actions td-actions" data-label=""><a class="btn btn-ghost btn-sm" href="<?= e($detail) ?>">Rincian</a></td>
+                    <td class="col-actions td-actions" data-label="">
+                        <a class="btn btn-ghost btn-sm" href="<?= e(url('/print/kartu-tagihan/' . $r['id']) . ($detailQs !== '' ? '?' . $detailQs : '')) ?>" target="_blank" rel="noopener" title="Cetak kartu tagihan &amp; tarif <?= e($r['name']) ?>"><?= icon('printer') ?>Kartu</a>
+                        <a class="btn btn-ghost btn-sm" href="<?= e($detail) ?>">Rincian</a>
+                    </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -94,5 +98,6 @@ $this->partial('recap/_filters', ['f' => $f, 'action' => url('/rekap/tagihan'), 
 <p class="recap-note">Total dibayar hanya menghitung pembayaran yang masih berlaku. Santri aktif tanpa tagihan tetap tampil dengan nilai nol; filter kategori/periode hanya menampilkan santri yang punya tagihan pada filter itu.</p>
 
 <?php $this->section('scripts'); ?>
+<script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/recap.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

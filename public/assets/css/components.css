@@ -321,8 +321,8 @@
 
 /* Input dengan ikon di kiri (pencarian) */
 .input-icon { position: relative; }
-.input-icon > .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.input-icon > .input { padding-left: 2.5rem; }
+.input-icon > .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; z-index: 1; }
+.input-icon > .input, .input-icon > .combo > .input { padding-left: 2.5rem; } /* .combo = input yang dibungkus App.Combobox */
 .toolbar .field-grow { flex: 2 1 16rem; }
 .modal-lg { width: min(36rem, calc(100vw - 2rem)); }
 /* Dialog form: kepala & kaki tetap terlihat, hanya badan yang menggulir (aman di ponsel) */
