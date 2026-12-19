@@ -6,15 +6,15 @@
 -- ============================================================================
 
 -- santri: status alumni, data kelulusan, arsip (soft delete)
-ALTER TABLE `students`
-  MODIFY COLUMN `status` ENUM('aktif','nonaktif','alumni') NOT NULL DEFAULT 'aktif',
-  ADD COLUMN `graduated_at` DATE NULL AFTER `status`,
-  ADD COLUMN `graduation_year` SMALLINT UNSIGNED NULL AFTER `graduated_at`,
-  ADD COLUMN `graduation_academic_year` VARCHAR(9) NULL AFTER `graduation_year`,
-  ADD COLUMN `deleted_at` DATETIME NULL AFTER `updated_at`,
-  ADD COLUMN `deleted_by` INT UNSIGNED NULL AFTER `deleted_at`,
-  ADD KEY `idx_students_graduation` (`graduation_year`),
-  ADD KEY `idx_students_deleted` (`deleted_at`);
+-- Satu perintah per kolom/indeks: bila sebagian sudah ada (galat 1060/1061 dilewati pemberjalan), sisanya tetap ditambahkan.
+ALTER TABLE `students` MODIFY COLUMN `status` ENUM('aktif','nonaktif','alumni') NOT NULL DEFAULT 'aktif';
+ALTER TABLE `students` ADD COLUMN `graduated_at` DATE NULL AFTER `status`;
+ALTER TABLE `students` ADD COLUMN `graduation_year` SMALLINT UNSIGNED NULL AFTER `graduated_at`;
+ALTER TABLE `students` ADD COLUMN `graduation_academic_year` VARCHAR(9) NULL AFTER `graduation_year`;
+ALTER TABLE `students` ADD COLUMN `deleted_at` DATETIME NULL AFTER `updated_at`;
+ALTER TABLE `students` ADD COLUMN `deleted_by` INT UNSIGNED NULL AFTER `deleted_at`;
+ALTER TABLE `students` ADD KEY `idx_students_graduation` (`graduation_year`);
+ALTER TABLE `students` ADD KEY `idx_students_deleted` (`deleted_at`);
 
 -- transaksi: siapa yang menghapus (soft delete)
 ALTER TABLE `savings_transactions`

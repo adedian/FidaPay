@@ -67,7 +67,7 @@ ALTER TABLE `payment_installments` ADD KEY `idx_pinst_receipt` (`receipt_id`);
 ALTER TABLE `payment_installments` ADD CONSTRAINT `fk_pinst_receipt` FOREIGN KEY (`receipt_id`) REFERENCES `payment_receipts` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 -- Cicilan lama (aktif, tagihannya aktif) -> satu transaksi pembayaran per cicilan
-INSERT INTO `payment_receipts` (`receipt_code`,`student_id`,`bank_account_id`,`receipt_date`,`total_amount`,`jenjang`,`kelas`,`notes`,`created_by`,`created_at`)
+INSERT IGNORE INTO `payment_receipts` (`receipt_code`,`student_id`,`bank_account_id`,`receipt_date`,`total_amount`,`jenjang`,`kelas`,`notes`,`created_by`,`created_at`)
 SELECT CONCAT('BYR-', DATE_FORMAT(n.paid_at,'%Y%m%d'), '-L', LPAD(n.id,5,'0')), p.student_id, NULL, n.paid_at, n.amount, p.jenjang, p.kelas, n.note, n.created_by, n.created_at
   FROM `payment_installments` n
   JOIN `payment_items` i ON i.id = n.item_id AND i.deleted_at IS NULL
