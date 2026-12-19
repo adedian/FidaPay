@@ -38,7 +38,8 @@
     if (state.kelas && opts.indexOf(state.kelas) === -1) { state.kelas = ''; }
     fk.value = state.kelas;
   }
-  function syncControls() { fq.value = state.q; fj.value = state.jenjang; fs.value = state.status; fillKelasFilter(); }
+  var qCombo = null; // dropdown santri di kolom cari (dibuat di bagian Pasang)
+  function syncControls() { fq.value = state.q; if (qCombo) { if (state.q) { qCombo.setValue({ name: state.q }); } else { qCombo.clear(); } } fj.value = state.jenjang; fs.value = state.status; fillKelasFilter(); }
 
   function queryString() {
     var p = new URLSearchParams();
@@ -277,6 +278,14 @@
   var sorter = App.Table.sortHeaders($('#thead'), state, function () { state.page = 1; load(); });
   syncControls(); render();
 
+  /* Kolom cari berupa dropdown santri (mengikuti filter Status). Memilih santri langsung menyaring daftar;
+   * mengetik bebas tetap mencari potongan nama, kelas, atau ID seperti sebelumnya. */
+  qCombo = App.studentCombo(fq, {
+    status: function () { return state.status || 'aktif'; }, excludeAlumni: true,
+    onSelect: function (s) { state.q = s.name; state.page = 1; load(); },
+    onClear: function () { if (fq.value.trim() === '') { state.q = ''; state.page = 1; load(); } } // tombol hapus; bila sedang mengetik, pencarian teks di bawah yang memuat ulang
+  });
+  if (state.q) { qCombo.setValue({ name: state.q }); }
   var debounced = App.debounce(function () { state.q = fq.value.trim(); state.page = 1; load(); }, 260);
   fq.addEventListener('input', debounced);
   $('#filters').addEventListener('submit', function (e) { e.preventDefault(); });
@@ -285,7 +294,7 @@
   fs.addEventListener('change', function () { state.status = fs.value; state.page = 1; load(); });
   $('#f-reset').addEventListener('click', function () {
     state.q = ''; state.jenjang = ''; state.kelas = ''; state.status = 'aktif'; state.sort = 'name'; state.dir = 'asc'; state.page = 1;
-    syncControls(); sorter.paint(); load(); fq.focus();
+    syncControls(); sorter.paint(); load();
   });
 
   if (canManage && dlg) {

@@ -150,6 +150,10 @@
   var sorter = App.Table.sortHeaders($('#thead'), state, function () { state.page = 1; load(); });
   syncControls(); render();
 
+  /* Kolom Cari Alumni berupa dropdown alumni; memilih mengisi nama, lalu "Tampilkan Data" menerapkannya (mengetik bebas tetap boleh). */
+  var qCombo = App.studentCombo(fQ, { status: 'alumni' });
+  if (state.q) { qCombo.setValue({ name: state.q }); }
+
   $('#pull-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var m = document.querySelector('input[name="mode"]:checked');

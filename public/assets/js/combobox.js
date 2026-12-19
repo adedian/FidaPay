@@ -115,4 +115,25 @@
       focus: function () { input.focus(); }
     };
   };
+  /* App.studentCombo(input, o) — Combobox siap pakai untuk memilih santri (nama, kelas, NIS).
+       o.status: 'aktif'|'nonaktif'|'alumni'|'semua' atau fungsi yang mengembalikannya (default 'semua')
+       o.excludeAlumni: true → status 'semua' tanpa alumni (daftar santri)
+       o.onSelect(s), o.onClear() seperti App.Combobox */
+  App.studentCombo = function (input, o) {
+    o = o || {};
+    return App.Combobox(input, {
+      fetch: function (q, signal) {
+        var st = typeof o.status === 'function' ? o.status() : (o.status || 'semua');
+        var url = 'api/students/search?limit=10&status=' + encodeURIComponent(st) + (o.excludeAlumni ? '&alumni=0' : '') + '&q=' + encodeURIComponent(q);
+        return App.api(url, { signal: signal }).then(function (r) { return r.data.items; });
+      },
+      render: function (s) {
+        var kelas = (s.jenjang + ' ' + s.kelas).trim();
+        return { title: s.name, sub: (kelas ? kelas + ' • ' : '') + 'NIS ' + (s.nis || s.code) + (s.status === 'nonaktif' ? ' • nonaktif' : '') };
+      },
+      display: function (s) { return s.name; },
+      emptyText: 'Tidak ada santri yang cocok.',
+      onSelect: o.onSelect, onClear: o.onClear
+    });
+  };
 })();

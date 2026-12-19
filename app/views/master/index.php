@@ -86,7 +86,7 @@ $links = [
     <form class="toolbar" id="fee-filters" role="search" autocomplete="off">
         <div class="field field-grow">
             <label class="label" for="ff-q">Cari santri</label>
-            <div class="input-icon"><?= icon('search') ?><input class="input" type="search" id="ff-q" placeholder="Nama, kelas, atau ID" maxlength="100"></div>
+            <div class="input-icon"><?= icon('search') ?><input class="input" type="text" id="ff-q" placeholder="Nama, kelas, atau ID" maxlength="100"></div>
         </div>
         <div class="field">
             <label class="label" for="ff-jenjang">Jenjang</label>
@@ -693,6 +693,7 @@ $links = [
 <script type="application/json" id="master-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
+<script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/fees-ui.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master.js')) ?>" defer></script>
 <script src="<?= e(asset('js/master-academic.js')) ?>" defer></script>

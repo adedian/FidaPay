@@ -64,7 +64,7 @@
     var has = data.items.length > 0;
     wrap.hidden = !has; empty.hidden = has;
     if (!has) {
-      var filtered = state.q || state.category || state.status || state.bank_id || state.from || state.to;
+      var filtered = state.q || raw.filters.student_id || state.category || state.status || state.bank_id || state.from || state.to;
       $('#empty-title').textContent = filtered ? 'Tidak ada pembayaran yang cocok' : 'Belum ada pembayaran';
       $('#empty-text').textContent = filtered ? 'Coba ubah atau hapus sebagian filter.' : 'Catat pembayaran santri untuk satu atau beberapa tagihan sekaligus.';
       var cta = $('#empty-cta'); if (cta) { cta.hidden = !!filtered; }
@@ -151,7 +151,24 @@
   if (deletedCode) { App.toast('success', 'Transaksi ' + deletedCode + ' dihapus. Sisa tagihan sudah dikembalikan.'); var q0 = queryString(); history.replaceState(null, '', location.pathname + (q0 ? '?' + q0 : '')); }
 
   function bind(c, key, num) { c.addEventListener('change', function () { state[key] = num ? (parseInt(c.value, 10) || 0) : c.value; state.page = 1; load(); }); }
-  ctl.q.addEventListener('input', App.debounce(function () { state.q = ctl.q.value.trim(); state.page = 1; load(); }, 260));
+  /* Kolom Cari berupa dropdown santri: pilih santri → daftar difilter ke santri itu (student_id).
+   * Mengetik bebas tanpa memilih tetap mencari berdasarkan potongan teks (nama, NIS, atau nomor transaksi). */
+  var studentCombo = App.Combobox(ctl.q, {
+    fetch: function (q, signal) { return App.api('api/students/search?status=semua&limit=10&q=' + encodeURIComponent(q), { signal: signal }).then(function (r) { return r.data.items; }); },
+    render: function (s) {
+      var kelas = (s.jenjang + ' ' + s.kelas).trim();
+      return { title: s.name, sub: (kelas ? kelas + ' • ' : '') + 'NIS ' + (s.nis || s.code) + (s.status === 'nonaktif' ? ' • nonaktif' : '') };
+    },
+    display: function (s) { return s.name; },
+    emptyText: 'Tidak ada santri yang cocok.',
+    onSelect: function (s) { raw.filters.student_id = s.id; state.q = ''; state.page = 1; load(); },
+    onClear: function () {
+      raw.filters.student_id = 0;
+      if (ctl.q.value.trim() === '') { state.q = ''; state.page = 1; load(); } // tombol hapus; bila sedang mengetik, pencarian teks di bawah yang memuat ulang
+    }
+  });
+  if (raw.student) { studentCombo.setValue(raw.student); }
+  ctl.q.addEventListener('input', App.debounce(function () { if (studentCombo.value) { return; } state.q = ctl.q.value.trim(); state.page = 1; load(); }, 260));
   $('#filters').addEventListener('submit', function (e) { e.preventDefault(); });
   bind(ctl.category, 'category'); bind(ctl.status, 'status'); bind(ctl.bank, 'bank_id', true); bind(ctl.from, 'from'); bind(ctl.to, 'to');
 
@@ -168,8 +185,8 @@
 
   $('#f-reset').addEventListener('click', function () {
     state.q = ''; state.category = ''; state.status = ''; state.bank_id = 0; state.from = ''; state.to = ''; state.sort = 'date'; state.dir = 'desc'; state.page = 1;
-    raw.filters.student_id = 0;
-    syncControls(); sorter.paint(); load(); ctl.q.focus();
+    raw.filters.student_id = 0; studentCombo.clear();
+    syncControls(); sorter.paint(); load();
   });
 
   App.watch(['payments', 'students', 'accounts'], function () { return load({ background: true }); }, data.rev);

@@ -132,6 +132,7 @@
   /* ======================================================================
      TARIF SANTRI
      ====================================================================== */
+  var fqCombo = null; // dropdown santri di kolom cari tarif (dibuat di bagian Filter)
   var fstate = { q: '', jenjang: '', kelas: '', status: 'aktif', missing: '', sort: 'kelas', dir: 'asc', page: 1, per_page: 25 };
   ['q', 'jenjang', 'kelas', 'status', 'missing', 'sort', 'dir', 'page', 'per_page'].forEach(function (k) {
     if (feeData.filters && feeData.filters[k] != null && feeData.filters[k] !== '') { fstate[k] = feeData.filters[k]; }
@@ -161,7 +162,7 @@
     fstate.missing = sel.value;
   }
   function syncFilters() {
-    $('#ff-q').value = fstate.q; $('#ff-jenjang').value = fstate.jenjang; $('#ff-status').value = fstate.status;
+    $('#ff-q').value = fstate.q; if (fqCombo) { if (fstate.q) { fqCombo.setValue({ name: fstate.q }); } else { fqCombo.clear(); } } $('#ff-jenjang').value = fstate.jenjang; $('#ff-status').value = fstate.status;
     fstate.kelas = fillKelas($('#ff-kelas'), fstate.jenjang, fstate.kelas, 'Semua');
     fillMissing();
   }
@@ -298,6 +299,12 @@
 
   /* Filter */
   var fq = $('#ff-q');
+  fqCombo = App.studentCombo(fq, {
+    status: function () { return fstate.status || 'aktif'; }, excludeAlumni: true,
+    onSelect: function (s) { fstate.q = s.name; fstate.page = 1; loadFees(); },
+    onClear: function () { if (fq.value.trim() === '') { fstate.q = ''; fstate.page = 1; loadFees(); } }
+  });
+  if (fstate.q) { fqCombo.setValue({ name: fstate.q }); }
   fq.addEventListener('input', App.debounce(function () { fstate.q = fq.value.trim(); fstate.page = 1; loadFees(); }, 260));
   $('#fee-filters').addEventListener('submit', function (e) { e.preventDefault(); });
   $('#ff-jenjang').addEventListener('change', function (e) { fstate.jenjang = e.target.value; fstate.kelas = ''; fstate.page = 1; fillKelas($('#ff-kelas'), fstate.jenjang, '', 'Semua'); loadFees(); });
@@ -306,7 +313,7 @@
   $('#ff-missing').addEventListener('change', function (e) { fstate.missing = e.target.value; fstate.page = 1; loadFees(); });
   $('#ff-reset').addEventListener('click', function () {
     fstate.q = ''; fstate.jenjang = ''; fstate.kelas = ''; fstate.status = 'aktif'; fstate.missing = ''; fstate.sort = 'kelas'; fstate.dir = 'asc'; fstate.page = 1;
-    syncFilters(); sorter.paint(); loadFees(); fq.focus();
+    syncFilters(); sorter.paint(); loadFees();
   });
   var sorter = App.Table.sortHeaders(thead, fstate, function () { fstate.page = 1; loadFees(); });
 

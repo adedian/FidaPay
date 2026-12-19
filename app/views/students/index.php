@@ -23,7 +23,7 @@ $this->endSection(); ?>
         <label class="label" for="f-q">Cari santri</label>
         <div class="input-icon">
             <?= icon('search') ?>
-            <input class="input" type="search" id="f-q" placeholder="Nama, kelas, atau ID" maxlength="100" value="<?= e($initial['filters']['q']) ?>">
+            <input class="input" type="text" id="f-q" placeholder="Nama, kelas, atau ID" maxlength="100" value="<?= e($initial['filters']['q']) ?>">
         </div>
     </div>
     <div class="field">
@@ -134,6 +134,7 @@ $this->endSection(); ?>
 <script type="application/json" id="students-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
+<script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/bulk.js')) ?>" defer></script>
 <script src="<?= e(asset('js/fees-ui.js')) ?>" defer></script>
 <script src="<?= e(asset('js/students.js')) ?>" defer></script>

@@ -87,9 +87,14 @@ final class Student
     }
 
     /** Pencarian ringan untuk pilihan santri (form transaksi, filter). */
-    public static function search(string $q, int $limit, bool $onlyActive, ?string $jenjang): array
+    public static function search(string $q, int $limit, bool $onlyActive, ?string $jenjang, ?string $status = null, ?bool $withAlumni = null): array
     {
-        [$where, $params] = self::where(['q' => $q, 'jenjang' => $jenjang, 'status' => $onlyActive ? 'aktif' : 'semua', 'with_alumni' => !$onlyActive]);
+        // $status (aktif|nonaktif|alumni) menggantikan $onlyActive; $withAlumni=false menyingkirkan alumni dari status 'semua' (daftar santri).
+        [$where, $params] = self::where([
+            'q' => $q, 'jenjang' => $jenjang,
+            'status' => $status ?? ($onlyActive ? 'aktif' : 'semua'),
+            'with_alumni' => $withAlumni ?? ($status === 'alumni' || !$onlyActive),
+        ]);
         $rows = Database::fetchAll(
             'SELECT ' . self::COLUMNS . "
                FROM students s LEFT JOIN " . Database::STUDENT_BALANCES . " b ON b.student_id = s.id

@@ -37,8 +37,10 @@ final class StudentController extends Controller
         $limit   = min(20, max(1, (int) $request->query('limit', 8)));
         $jenjang = \App\Models\Level::exists((string) $request->query('jenjang')) ? (string) $request->query('jenjang') : null;
         $active  = $request->query('status', 'aktif') !== 'semua';
+        $status  = in_array($request->query('status'), ['nonaktif', 'alumni'], true) ? (string) $request->query('status') : null;
+        $alumni  = (string) $request->query('alumni', '') === '0' ? false : null; // alumni=0: tanpa alumni (untuk daftar santri)
 
-        return $this->success(['items' => Student::search($q, $limit, $active, $jenjang)]);
+        return $this->success(['items' => Student::search($q, $limit, $active, $jenjang, $status, $alumni)]);
     }
 
     public function store(Request $request): Response

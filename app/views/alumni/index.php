@@ -29,7 +29,7 @@ $this->section('topbar'); ?>
                 </div>
                 <div class="field span-2" id="a-q-field">
                     <label class="label" for="a-q">Cari Alumni</label>
-                    <div class="input-icon"><?= icon('search') ?><input class="input" type="search" id="a-q" placeholder="Nama, ID, NIS, atau kelas" maxlength="100"></div>
+                    <div class="input-icon"><?= icon('search') ?><input class="input" type="text" id="a-q" placeholder="Nama, ID, NIS, atau kelas" maxlength="100"></div>
                 </div>
             </div>
             <div class="form-actions form-actions--inline">
@@ -95,5 +95,6 @@ $this->section('topbar'); ?>
 <script type="application/json" id="alumni-data"><?= json_for_script($initial) ?></script>
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/table.js')) ?>" defer></script>
+<script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/alumni.js')) ?>" defer></script>
 <?php $this->endSection(); ?>
