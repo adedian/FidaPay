@@ -147,7 +147,7 @@ final class ReceiptService
         if (mb_strlen($reason) > 255) {
             return ['ok' => false, 'errors' => ['reason' => 'Alasan maksimal 255 karakter.'], 'message' => 'Alasan maksimal 255 karakter.'];
         }
-        if (Database::fetchValue('SELECT 1 FROM payment_receipts WHERE id = ?', [$id]) === null) {
+        if (Database::fetchValue('SELECT 1 FROM payment_receipts WHERE id = ? AND deleted_at IS NULL', [$id]) === null) {
             return ['ok' => false, 'notfound' => true];
         }
 
@@ -156,7 +156,7 @@ final class ReceiptService
                 // urutan kunci: tagihan (urut id) lebih dulu, baru baris transaksi — sama dengan jalur simpan, jadi tidak saling buntu
                 Invoice::lockItems(Receipt::activeItemIds($id));
                 $r = Receipt::lock($id);
-                if ($r === null) {
+                if ($r === null || $r['deleted_at'] !== null) {
                     throw new ReceiptRuleException([], 'Transaksi tidak ditemukan.', true);
                 }
                 if ($r['voided_at'] !== null) {
@@ -176,6 +176,60 @@ final class ReceiptService
             return $e->notFound ? ['ok' => false, 'notfound' => true] : ['ok' => false, 'errors' => $e->errors, 'message' => $e->getMessage()];
         }
         return ['ok' => true, 'receipt' => Receipt::find($id)];
+    }
+
+    /**
+     * Hapus transaksi pembayaran (salah input / tidak jadi). Berbeda dari pembatalan: transaksi tidak lagi tampil di daftar,
+     * detail, atau cetak. Dampaknya ditangani konsisten di satu transaksi DB: detail pembayaran dibatalkan sehingga sisa
+     * tagihan kembali dan statusnya dihitung ulang (terbayar = jumlah detail aktif), saldo kas/rekening tidak lagi
+     * menghitungnya. Jejak (siapa, kapan, nomor, nominal, rincian) tersimpan di Audit Log dan di baris transaksi.
+     * Penghapusan ganda ditolak oleh penguncian baris + pemeriksaan deleted_at.
+     * @return array{ok:bool,notfound?:bool,message?:string,errors?:array,deleted?:array}
+     */
+    public static function delete(int $id, mixed $reason, array $actor): array
+    {
+        $reason = trim((string) preg_replace('/\s+/u', ' ', (string) $reason));
+        if (mb_strlen($reason) > 255) {
+            return ['ok' => false, 'errors' => ['reason' => 'Alasan maksimal 255 karakter.'], 'message' => 'Alasan maksimal 255 karakter.'];
+        }
+        if ($reason === '') {
+            $reason = 'Dihapus oleh ' . $actor['name'];
+        }
+        if (Database::fetchValue('SELECT 1 FROM payment_receipts WHERE id = ? AND deleted_at IS NULL', [$id]) === null) {
+            return ['ok' => false, 'notfound' => true];
+        }
+
+        try {
+            $info = Database::transaction(function () use ($id, $reason, $actor): array {
+                // urutan kunci sama dengan simpan/batalkan: tagihan (urut id) dulu, baru baris transaksi -> tidak saling buntu
+                Invoice::lockItems(Receipt::activeItemIds($id));
+                $r = Receipt::lock($id);
+                if ($r === null || $r['deleted_at'] !== null) {
+                    throw new ReceiptRuleException([], 'Transaksi sudah dihapus sebelumnya.', true);
+                }
+                $before = Receipt::find($id); // rincian untuk jejak audit (dibaca setelah terkunci)
+                Receipt::softDelete($id, $actor['id'], $reason);
+                SyncState::bump('payments');
+
+                $parts = [];
+                foreach (($before['details'] ?? []) as $d) {
+                    $parts[] = $d['uraian'] . ' ' . rupiah($d['amount']);
+                }
+                $wasVoid = $r['voided_at'] !== null;
+                $bankName = $before['bank']['name'] ?? '—';
+                AuditLog::record(
+                    'Menghapus pembayaran', 'Pembayaran', (string) $r['receipt_code'],
+                    ($before['student']['name'] ?? '') . ' — ' . rupiah((int) $r['total_amount']) . ' via ' . $bankName
+                    . ' (' . tanggal_id((string) $r['receipt_date'], true) . ')' . ($wasVoid ? ' [sudah dibatalkan]' : '')
+                    . ($parts ? ': ' . implode('; ', $parts) : '') . '. Sisa tagihan dikembalikan. Alasan: ' . $reason,
+                    $actor
+                );
+                return ['code' => (string) $r['receipt_code'], 'total' => (int) $r['total_amount'], 'student' => (string) ($before['student']['name'] ?? '')];
+            });
+        } catch (ReceiptRuleException $e) {
+            return $e->notFound ? ['ok' => false, 'notfound' => true] : ['ok' => false, 'errors' => $e->errors, 'message' => $e->getMessage()];
+        }
+        return ['ok' => true, 'deleted' => $info];
     }
 
     /* ---------- Baca ---------- */

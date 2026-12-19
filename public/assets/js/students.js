@@ -77,7 +77,6 @@
       var kc = el('td', 'nowrap', null, tr);
       el('span', 'badge badge-outline', s.jenjang, kc); kc.appendChild(document.createTextNode(' ')); el('span', 'cell-main', s.kelas, kc);
       el('td', 'num tabular', s.no_urut == null ? '–' : String(s.no_urut), tr);
-      el('td', s.dawis_blok ? null : 'muted', s.dawis_blok || '–', tr);
       feeLines(el('td', 'fee-lines', null, tr), s);
       if (App.tabunganOn()) { el('td', 'num amt', App.rupiah(s.saldo), tr); }
       var st = el('td', null, null, tr);
@@ -184,7 +183,7 @@
     $('#sd-code-hint').textContent = s ? 'ID santri tidak dapat diubah.' : 'Kosongkan untuk dibuat otomatis.';
     if (s) {
       $('#sd-name').value = s.name; $('#sd-jenjang').value = s.jenjang; $('#sd-kelas').value = s.kelas; code.value = s.code;
-      $('#sd-nis').value = s.nis || ''; $('#sd-urut').value = s.no_urut == null ? '' : s.no_urut; $('#sd-dawis').value = s.dawis_blok || ''; $('#sd-status').value = s.status;
+      $('#sd-nis').value = s.nis || ''; $('#sd-urut').value = s.no_urut == null ? '' : s.no_urut; $('#sd-status').value = s.status;
     } else if (state.jenjang) { $('#sd-jenjang').value = state.jenjang; if (state.kelas) { $('#sd-kelas').value = state.kelas; } }
     fillKelasList();
     renderFeeFields(s);

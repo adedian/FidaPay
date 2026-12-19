@@ -17,7 +17,7 @@ final class Student
         'saldo'  => 'saldo {dir}',
     ];
 
-    private const COLUMNS = "s.id, s.student_code, s.nis, s.no_urut, s.name, s.jenjang, s.kelas, s.dawis_blok, s.status,
+    private const COLUMNS = "s.id, s.student_code, s.nis, s.no_urut, s.name, s.jenjang, s.kelas, s.status,
                              s.graduated_at, s.graduation_year, s.graduation_academic_year,
                              COALESCE(b.saldo, 0) AS saldo, COALESCE(b.jumlah_transaksi, 0) AS transaksi";
 
@@ -37,14 +37,14 @@ final class Student
         $sql = ['s.deleted_at IS NULL'];
         $p   = [];
 
-        // Setiap kata harus cocok dengan salah satu kolom: nama, ID, NIS, kelas, jenjang, dawis/blok.
+        // Setiap kata harus cocok dengan salah satu kolom: nama, ID, NIS, kelas, jenjang.
         foreach (array_slice(preg_split('/\s+/u', trim((string) ($f['q'] ?? ''))) ?: [], 0, 5) as $tok) {
             if ($tok === '') {
                 continue;
             }
             $l = self::like($tok);
-            $sql[] = '(s.name LIKE ? OR s.student_code LIKE ? OR s.nis LIKE ? OR s.kelas LIKE ? OR s.jenjang = ? OR s.dawis_blok LIKE ?)';
-            array_push($p, "%{$l}%", "{$l}%", "{$l}%", "{$l}%", mb_strtoupper($tok), "%{$l}%");
+            $sql[] = '(s.name LIKE ? OR s.student_code LIKE ? OR s.nis LIKE ? OR s.kelas LIKE ? OR s.jenjang = ?)';
+            array_push($p, "%{$l}%", "{$l}%", "{$l}%", "{$l}%", mb_strtoupper($tok));
         }
         if (!empty($f['jenjang'])) {
             $sql[] = 's.jenjang = ?';
@@ -117,7 +117,7 @@ final class Student
         $f = ['jenjang' => $jenjang, 'kelas' => $kelas, 'status' => $status];
         [$where, $params] = self::where($f);
         $rows = Database::fetchAll(
-            "SELECT s.id, s.student_code, s.nis, s.no_urut, s.name, s.jenjang, s.kelas, s.dawis_blok, s.status, NULL AS graduated_at, NULL AS graduation_year, NULL AS graduation_academic_year, 0 AS saldo, 0 AS transaksi
+            "SELECT s.id, s.student_code, s.nis, s.no_urut, s.name, s.jenjang, s.kelas, s.status, NULL AS graduated_at, NULL AS graduation_year, NULL AS graduation_academic_year, 0 AS saldo, 0 AS transaksi
                FROM students s {$where}
               ORDER BY s.jenjang, CAST(s.kelas AS UNSIGNED), s.kelas, s.no_urut IS NULL, s.no_urut, s.name, s.id",
             $params
@@ -164,8 +164,8 @@ final class Student
     public static function insert(array $d): int
     {
         Database::execute(
-            'INSERT INTO students (student_code, nis, no_urut, name, jenjang, kelas, dawis_blok, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$d['student_code'], $d['nis'], $d['no_urut'], $d['name'], $d['jenjang'], $d['kelas'], $d['dawis_blok'], $d['status']]
+            'INSERT INTO students (student_code, nis, no_urut, name, jenjang, kelas, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$d['student_code'], $d['nis'], $d['no_urut'], $d['name'], $d['jenjang'], $d['kelas'], $d['status']]
         );
         return Database::lastInsertId();
     }
@@ -173,8 +173,8 @@ final class Student
     public static function update(int $id, array $d): void
     {
         Database::execute(
-            'UPDATE students SET nis = ?, no_urut = ?, name = ?, jenjang = ?, kelas = ?, dawis_blok = ?, status = ? WHERE id = ?',
-            [$d['nis'], $d['no_urut'], $d['name'], $d['jenjang'], $d['kelas'], $d['dawis_blok'], $d['status'], $id]
+            'UPDATE students SET nis = ?, no_urut = ?, name = ?, jenjang = ?, kelas = ?, status = ? WHERE id = ?',
+            [$d['nis'], $d['no_urut'], $d['name'], $d['jenjang'], $d['kelas'], $d['status'], $id]
         );
     }
 
@@ -193,7 +193,6 @@ final class Student
             'name'       => $r['name'],
             'jenjang'    => $r['jenjang'],
             'kelas'      => $r['kelas'],
-            'dawis_blok' => $r['dawis_blok'],
             'status'     => $r['status'],
             'graduated_at'             => $r['graduated_at'] ?? null,
             'graduation_year'          => isset($r['graduation_year']) ? (int) $r['graduation_year'] : null,

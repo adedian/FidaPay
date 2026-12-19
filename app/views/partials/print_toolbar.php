@@ -30,5 +30,5 @@ $hidden = $hidden ?? [];
         <?= $extra ?? '' ?>
         <button type="submit" class="btn btn-secondary btn-sm">Terapkan</button>
     </form>
-    <p class="print-tip">Kertas <b>A4 potret</b>. Di dialog cetak pilih skala <b>100%</b> dan matikan <b>“Header dan footer”</b> (Opsi lainnya) agar hasil sama dengan pratinjau.</p>
+    <p class="print-tip">Kertas <b><?= e($paper ?? 'A4 potret') ?></b>. Di dialog cetak pilih skala <b>100%</b> dan matikan <b>“Header dan footer”</b> (Opsi lainnya) agar hasil sama dengan pratinjau.</p>
 </div>

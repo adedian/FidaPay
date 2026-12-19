@@ -50,24 +50,14 @@ $this->partial('partials/print_toolbar', [
                 </tbody>
             </table>
 
-            <?php if ($active): ?>
             <h2 class="lap-h2">Riwayat Pembayaran</h2>
-            <table class="lap-table">
-                <thead><tr><th>No</th><th>Tanggal</th><th>No. Pembayaran</th><th>Sumber</th><th class="num">Nominal</th></tr></thead>
-                <tbody>
-                <?php foreach ($active as $i => $h): ?>
-                    <tr>
-                        <td><?= $i + 1 ?></td>
-                        <td><?= e(tanggal_id($h['paid_at'])) ?></td>
-                        <td><?= e((string) ($h['receipt_code'] ?? '—')) ?></td>
-                        <td><?= e((string) ($h['bank'] ?? '—')) ?></td>
-                        <td class="num"><?= e(P::num($h['amount'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-                <tfoot><tr><td colspan="4">Total terbayar</td><td class="num"><?= e(P::num($invoice['paid'])) ?></td></tr></tfoot>
-            </table>
-            <?php endif; ?>
+            <?php
+            // Enam kolom: No | Tanggal | No Pembayaran | Bayar Melalui | Uraian | Nominal — nominal = uang yang benar-benar dibayarkan
+            $lines = array_map(static fn (array $h): array => [
+                'date' => (string) $h['paid_at'], 'code' => $h['receipt_code'], 'bank' => $h['bank'], 'uraian' => $invoice['uraian'], 'amount' => (int) $h['amount'],
+            ], $active);
+            $this->partial('print/_pay_table', ['lines' => $lines, 'total' => (int) $invoice['paid'], 'emptyText' => 'Belum ada pembayaran untuk tagihan ini.', 'totalLabel' => 'Total Pembayaran']);
+            ?>
 
             <p class="bukti-state <?= $invoice['status'] === 'lunas' ? 'is-lunas' : 'is-belum' ?>">
                 <?= e($stateLabel) ?><?= $invoice['sisa'] > 0 ? ' — SISA TAGIHAN ' . e(rupiah($invoice['sisa'])) : '' ?>

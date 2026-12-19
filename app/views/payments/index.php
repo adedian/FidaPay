@@ -8,8 +8,9 @@ $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
 <?php $this->endSection();
 
-$this->section('actions');
-if ($initial['can_create']): ?>
+$this->section('actions'); ?>
+    <a class="btn btn-secondary" id="btn-print-report" href="<?= e(url('/print/laporan-pembayaran')) ?>" title="Cetak laporan pembayaran sesuai filter yang sedang dipakai"><?= icon('printer') ?>Cetak Laporan</a>
+<?php if ($initial['can_create']): ?>
     <a class="btn btn-primary" href="<?= e(url('/pembayaran/tambah')) ?>"><?= icon('plus') ?>Tambah Pembayaran</a>
 <?php endif;
 $this->endSection(); ?>

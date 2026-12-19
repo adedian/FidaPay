@@ -29,6 +29,8 @@ return [
         ['label' => 'Kenaikan Kelas',  'icon' => 'trending-up',    'path' => '/santri/kenaikan',  'perm' => 'promotions.manage', 'ready' => true],
     ]],
     ['label' => 'Laporan', 'items' => [
+        ['label' => 'Rekap Tarif Transaksi', 'icon' => 'tag',         'path' => '/rekap/tarif',   'perm' => 'payments.view', 'ready' => true],
+        ['label' => 'Rekap Tagihan Santri',  'icon' => 'list-checks', 'path' => '/rekap/tagihan', 'perm' => 'payments.view', 'ready' => true],
         ['label' => 'Laporan Tabungan', 'icon' => 'file-chart', 'path' => '/laporan', 'perm' => 'reports.view', 'ready' => true, 'feature' => 'tabungan'],
         ['label' => 'Rekap Alumni',     'icon' => 'graduation-cap', 'path' => '/laporan/alumni', 'perm' => 'alumni.view', 'ready' => true, 'feature' => 'tabungan'],
     ]],

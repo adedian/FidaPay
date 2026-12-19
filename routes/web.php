@@ -12,6 +12,8 @@ use App\Controllers\MasterDataController;
 use App\Controllers\PaymentController;
 use App\Controllers\PrintController;
 use App\Controllers\PromotionController;
+use App\Controllers\QuickAddController;
+use App\Controllers\RecapController;
 use App\Controllers\ReportController;
 use App\Controllers\SavingsController;
 use App\Controllers\SettingsController;
@@ -53,6 +55,10 @@ $router->group(['middleware' => ['auth']], function ($router) {
 
     // Master Data (Super Admin): tarif santri, kategori pembayaran, jenis/nama item
     $router->get('/master-data', [MasterDataController::class, 'index'], ['can:master.manage']);
+    // Tambah Cepat (dari form transaksi): sama dengan Master Data, jadi izin master.manage
+    $router->post('/api/quick-add/preset', [QuickAddController::class, 'preset'], ['can:master.manage']);
+    $router->post('/api/quick-add/category', [QuickAddController::class, 'category'], ['can:master.manage']);
+    $router->post('/api/quick-add/account', [QuickAddController::class, 'account'], ['can:master.manage']);
     $router->get('/api/master/fees', [MasterDataController::class, 'fees'], ['can:master.manage']);
     $router->put('/api/master/fees', [MasterDataController::class, 'saveFees'], ['can:master.manage']);
     $router->post('/api/master/fees/apply', [MasterDataController::class, 'applyFees'], ['can:master.manage']);
@@ -90,10 +96,21 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Cetak
     $router->get('/print/pembayaran/{id:int}', [PrintController::class, 'payment'], ['can:payments.view']);
     $router->get('/print/tagihan/{id:int}', [PrintController::class, 'invoice'], ['can:payments.view']);
+    $router->get('/print/laporan-pembayaran', [PrintController::class, 'paymentsReport'], ['can:payments.view']);
+    $router->get('/print/rekap-tarif', [RecapController::class, 'printTarif'], ['can:payments.view']);
+    $router->get('/print/rekap-tagihan', [RecapController::class, 'printAll'], ['can:payments.view']);
+    $router->get('/print/rekap-tagihan/{id:int}', [RecapController::class, 'printStudent'], ['can:payments.view']);
     $router->get('/print/rekap/{id:int}', [PrintController::class, 'rekap'], ['feature:tabungan', 'can:savings.view']);
     $router->get('/print/rekap', [PrintController::class, 'batch'], ['feature:tabungan', 'can:students.view', 'can:savings.view']);
     $router->get('/print/laporan', [PrintController::class, 'laporan'], ['feature:tabungan', 'can:reports.view']);
     $router->post('/api/print/log', [PrintController::class, 'log']); // izin diperiksa per jenis referensi di controller
+
+    // Rekap tagihan & tarif (baca-saja)
+    $router->get('/rekap/tarif', [RecapController::class, 'tarif'], ['can:payments.view']);
+    $router->get('/rekap/tarif/export', [RecapController::class, 'exportTarif'], ['can:reports.export']);
+    $router->get('/rekap/tagihan', [RecapController::class, 'santri'], ['can:payments.view']);
+    $router->get('/rekap/tagihan/export', [RecapController::class, 'exportSantri'], ['can:reports.export']);
+    $router->get('/rekap/tagihan/{id:int}', [RecapController::class, 'santriDetail'], ['can:payments.view']);
 
     // Laporan
     $router->get('/laporan', [ReportController::class, 'index'], ['feature:tabungan', 'can:reports.view']);
@@ -135,6 +152,7 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/api/payments/{id:int}', [PaymentController::class, 'get'], ['can:payments.view']);
     $router->post('/api/payments', [PaymentController::class, 'store'], ['can:payments.create']);
     $router->post('/api/payments/{id:int}/void', [PaymentController::class, 'void'], ['can:payments.delete']);
+    $router->delete('/api/payments/{id:int}', [PaymentController::class, 'destroy'], ['can:payments.delete']);
 
     // Kenaikan kelas (Admin ke atas)
     $router->get('/santri/kenaikan', [PromotionController::class, 'index'], ['can:promotions.manage']);

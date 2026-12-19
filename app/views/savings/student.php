@@ -54,7 +54,6 @@ $dash = static fn ($v): string => ($v === null || $v === '') ? '–' : (string) 
                 <div><dt>ID Santri</dt><dd data-f="code"><?= e($s['code']) ?></dd></div>
                 <div><dt>NIS / NISN</dt><dd data-f="nis"><?= e($dash($s['nis'])) ?></dd></div>
                 <div><dt>No. Urut</dt><dd data-f="no_urut"><?= e($dash($s['no_urut'])) ?></dd></div>
-                <div class="span-2"><dt>Dawis / Blok</dt><dd data-f="dawis_blok"><?= e($dash($s['dawis_blok'])) ?></dd></div>
                 <?php if ($isAlumni): ?>
                 <div><dt>Tahun Lulus</dt><dd><?= e($dash($s['graduation_year'])) ?></dd></div>
                 <div><dt>Tanggal Lulus</dt><dd><?= $s['graduated_at'] ? e(tanggal_id($s['graduated_at'], true)) : '–' ?></dd></div>

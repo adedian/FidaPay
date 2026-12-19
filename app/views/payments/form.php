@@ -30,7 +30,7 @@ $this->section('topbar'); ?>
                         <span class="field-error" id="err-source_type"></span>
                     </div>
                     <div class="field span-2" data-field="bank_account_id" id="f-bank-field" hidden>
-                        <label class="label" for="f-bank" id="f-bank-label">Rekening <span class="req" aria-hidden="true">*</span></label>
+                        <div class="label-row"><label class="label" for="f-bank" id="f-bank-label">Rekening <span class="req" aria-hidden="true">*</span></label><span id="qa-bank-slot"></span></div>
                         <select class="select" id="f-bank">
                             <option value="">— Pilih rekening —</option>
                             <?php foreach ($initial['banks'] as $b): ?><option value="<?= (int) $b['id'] ?>" data-type="<?= e($b['type']) ?>"><?= e($b['label']) ?></option><?php endforeach; ?>
@@ -152,5 +152,6 @@ $this->section('topbar'); ?>
 <script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
 <script src="<?= e(asset('js/detail-nav.js')) ?>" defer></script>
+<?php if (!empty($initial['can_master'])): ?><script src="<?= e(asset('js/quick-add.js')) ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('js/payments-form.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

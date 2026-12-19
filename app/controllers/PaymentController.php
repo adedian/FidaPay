@@ -114,6 +114,19 @@ final class PaymentController extends Controller
         return $this->success(['receipt' => $r['receipt']], 'Pembayaran dibatalkan. Sisa tagihan dikembalikan.');
     }
 
+    /** DELETE /api/payments/{id}  {reason?} — hapus transaksi (salah input / tidak jadi); sisa tagihan dikembalikan */
+    public function destroy(Request $request, int $id): Response
+    {
+        $r = ReceiptService::delete($id, $request->post('reason', ''), $this->actor());
+        if (!empty($r['notfound'])) {
+            return $this->error('Transaksi tidak ditemukan atau sudah dihapus.', 404);
+        }
+        if (!$r['ok']) {
+            return $this->error($r['message'] ?? 'Transaksi tidak dapat dihapus.', 422, $r['errors'] ?? []);
+        }
+        return $this->success(['deleted' => $r['deleted']], 'Transaksi ' . $r['deleted']['code'] . ' dihapus. Sisa tagihan sudah dikembalikan.');
+    }
+
     private function actor(): array
     {
         $user = Auth::user();
@@ -125,6 +138,7 @@ final class PaymentController extends Controller
         return [
             'can_create' => can('payments.create'),
             'can_void'   => can('payments.delete'),
+            'can_delete' => can('payments.delete'),
         ];
     }
 }

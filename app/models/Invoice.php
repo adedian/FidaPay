@@ -78,6 +78,23 @@ final class Invoice
     }
 
     /**
+     * Uraian pembayaran untuk cetak laporan: "SPP Desember 2026", "Antar Jemput Desember 2026 (Antar saja)", "Biaya Kegiatan".
+     * Jenis antar jemput hanya ditambahkan bila berbeda dari nama kategorinya.
+     */
+    public static function uraian(string $category, ?int $month, ?int $year, ?string $description): string
+    {
+        $cat    = PaymentCategory::name($category);
+        $period = ($month && $year) ? bulan_nama($month) . ' ' . $year : '';
+        $desc   = trim((string) $description);
+        $norm   = static fn (string $s): string => preg_replace('/[^a-z0-9]+/', '', mb_strtolower($s)) ?? '';
+        return match (PaymentCategory::type($category)) {
+            'spp'          => trim($cat . ' ' . $period),
+            'antar_jemput' => trim($cat . ' ' . $period) . ($desc !== '' && $norm($desc) !== $norm($cat) ? ' (' . $desc . ')' : ''),
+            default        => $desc !== '' ? $desc : $cat,
+        };
+    }
+
+    /**
      * Kunci anti-duplikasi tagihan: satu tagihan per santri per periode (tipe spp), atau per periode per jenis (tipe antar jemput).
      * Format kategori bawaan dipertahankan ("spp:", "aj:") agar kunci data lama tetap berlaku; kategori buatan memakai "c:{kode}:".
      */
@@ -220,11 +237,11 @@ final class Invoice
         $row['updated_at'] = $meta['updated_at'] ?? null;
 
         $hist = Database::fetchAll(
-            'SELECT n.id, n.receipt_id, n.paid_at, n.amount, n.deleted_at, r.receipt_code, r.voided_at, r.void_reason, b.name AS bank_name
+            'SELECT n.id, n.receipt_id, n.paid_at, n.amount, n.deleted_at, r.receipt_code, r.voided_at, r.void_reason, b.name AS bank_name, b.account_type AS bank_type
                FROM payment_installments n
                LEFT JOIN payment_receipts r ON r.id = n.receipt_id
                LEFT JOIN bank_accounts b ON b.id = r.bank_account_id
-              WHERE n.item_id = ? ORDER BY n.paid_at, n.id',
+              WHERE n.item_id = ? AND (r.id IS NULL OR r.deleted_at IS NULL) ORDER BY n.paid_at, n.id',
             [$itemId]
         );
         $row['history'] = array_map(static fn (array $h): array => [
@@ -234,6 +251,7 @@ final class Invoice
             'paid_at'      => $h['paid_at'],
             'amount'       => (int) $h['amount'],
             'bank'         => $h['bank_name'],
+            'bank_type'    => $h['bank_type'],
             'voided'       => $h['deleted_at'] !== null,
             'void_reason'  => $h['void_reason'],
         ], $hist);
@@ -292,6 +310,7 @@ final class Invoice
             'notes'          => $r['notes'],
             'detail'         => $detail,
             'label'          => PaymentCategory::name($r['category']) . ($detail !== '' ? ' — ' . $detail : ''),
+            'uraian'         => self::uraian($r['category'], $m, $y, $r['description']),
             'due'            => $due,
             'paid'           => $paid,
             'sisa'           => $sisa,

@@ -97,6 +97,15 @@
     lainnya:      { title: 'Detail Tagihan Lain-lain',    month: null, desc: { label: 'Nama / Jenis Tagihan', required: true, ph: 'Contoh: Biaya kegiatan' } }
   };
 
+  /** Daftar saran jenis/nama (datalist) dari Master Data untuk kategori ini. */
+  function fillPresets(cat) {
+    var dl = $('#desc-list'); dl.textContent = '';
+    ((META[cat] && META[cat].presets) || []).forEach(function (p) {
+      var o = el('option', null, null, dl); o.value = p.name;
+      if (p.amount) { o.label = p.name + ' — ' + App.rupiah(p.amount); }
+    });
+  }
+
   function applyType(cat) {
     var t = typeOf(cat), L = LABELS[t] || LABELS.lainnya;
     $('#detail-section').hidden = !cat;
@@ -106,11 +115,7 @@
     $('#g-desc').hidden = !L.desc;
     if (L.desc) {
       $('#l-desc').textContent = L.desc.label; $('#r-desc').hidden = !L.desc.required; f.desc.placeholder = L.desc.ph;
-      var dl = $('#desc-list'); dl.textContent = '';
-      ((META[cat] && META[cat].presets) || []).forEach(function (p) {
-        var o = el('option', null, null, dl); o.value = p.name;
-        if (p.amount) { o.label = p.name + ' — ' + App.rupiah(p.amount); }
-      });
+      fillPresets(cat);
     }
     // panel baru = isian bersih (nilai kategori sebelumnya tidak terbawa)
     var sec = $('#detail-section'); sec.classList.remove('swap'); void sec.offsetWidth; sec.classList.add('swap');
@@ -162,6 +167,55 @@
     if (cat && focus !== false) { var first = $('#detail-section [data-field]:not([hidden]) input:not([readonly]), #detail-section [data-field]:not([hidden]) select'); if (first) { first.focus(); } }
   }
   $$('#cat-tiles .pay-cat').forEach(function (b) { b.addEventListener('click', function () { if (!edit) { setCategory(b.getAttribute('data-cat')); } }); });
+
+  /* ---------- Tambah Cepat: jenis/nama & kategori baru dari Master Data (hanya Super Admin; modal di quick-add.js) ---------- */
+  function mergeMeta(meta) {
+    if (!meta) { return; }
+    Object.keys(meta).forEach(function (k) { META[k] = meta[k]; });
+    Pay.setCategories(META);
+  }
+  if (raw.can_master && !edit && App.QuickAdd) {
+    var descSlot = $('#qa-desc-slot'), catSlot = $('#qa-cat-slot');
+    if (descSlot) {
+      var descBtn = App.QuickAdd.button('Tambah Cepat', 'Tambah jenis/nama baru ke Master Data tanpa meninggalkan form ini');
+      descSlot.appendChild(descBtn);
+      descBtn.addEventListener('click', function () {
+        if (!currentCat) { return; }
+        var cat = currentCat;
+        App.QuickAdd.open(typeOf(cat) === 'antar_jemput' ? 'jenis_antar_jemput' : 'pembayaran_lain', {
+          category: cat,
+          existing: ((META[cat] && META[cat].presets) || []).map(function (p) { return p.name; }),
+          onSaved: function (data) {
+            mergeMeta(data.category_meta);
+            if (currentCat !== cat) { return; }
+            fillPresets(cat);
+            if (data.item) { f.desc.value = data.item.name; f.desc.dispatchEvent(new Event('input', { bubbles: true })); }
+            f.desc.focus();
+          }
+        });
+      });
+    }
+    if (catSlot) {
+      var catBtn = App.QuickAdd.button('Tambah Jenis Tagihan', 'Tambah kategori/jenis tagihan baru ke Master Data');
+      catSlot.appendChild(catBtn);
+      catBtn.addEventListener('click', function () {
+        App.QuickAdd.open('kategori', {
+          existing: Object.keys(META).map(function (k) { return META[k].name; }),
+          onSaved: function (data) {
+            mergeMeta(data.category_meta);
+            var c = data.item; if (!c) { return; }
+            var icons = { spp: 'graduation-cap', antar_jemput: 'car', lainnya: 'package' };
+            var b = el('button', 'pay-cat'); b.type = 'button'; b.setAttribute('data-cat', c.code); b.setAttribute('data-ft', c.type); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+            var ic = el('span', 'pay-cat-ico', null, b); ic.appendChild(App.icon(icons[c.type] || 'receipt'));
+            var tx = el('span', 'pay-cat-txt', null, b); el('b', null, c.name, tx); el('small', null, c.hint || '', tx);
+            b.addEventListener('click', function () { setCategory(c.code); });
+            $('#cat-tiles').appendChild(b);
+            setCategory(c.code);
+          }
+        });
+      });
+    }
+  }
 
   /* ---------- Cek duplikat (SPP/Antar Jemput per periode) ---------- */
   function checkDup() {

@@ -9,6 +9,12 @@ function rupiah(int|float|string|null $amount, bool $prefix = true): string
     return ($n < 0 ? '-' : '') . ($prefix ? 'Rp ' : '') . $str;
 }
 
+/** Bilangan bulat berpemisah ribuan titik: 12500 -> "12.500" (tanpa Rp). */
+function angka(int|float|string|null $n): string
+{
+    return number_format((int) round((float) $n), 0, ',', '.');
+}
+
 /** Untuk angka besar (kartu ringkasan): "Rp" dikecilkan agar hemat lebar. Sudah di-escape; keluarkan apa adanya. */
 function rupiah_html(int|float|string|null $amount): string
 {
@@ -77,4 +83,14 @@ function tanggal_id(?string $date, bool $short = false): string
     return $short
         ? date('d/m/Y', $t)
         : (int) date('j', $t) . ' ' . bulan_nama((int) date('n', $t)) . ' ' . date('Y', $t);
+}
+
+/** "2026-12-19" -> "19-12-2026" (format tanggal cetak laporan pembayaran). */
+function tanggal_dmy(?string $date): string
+{
+    if ($date === null || $date === '') {
+        return '';
+    }
+    $t = strtotime($date);
+    return $t === false ? '' : date('d-m-Y', $t);
 }

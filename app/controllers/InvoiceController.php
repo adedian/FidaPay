@@ -137,6 +137,7 @@ final class InvoiceController extends Controller
             'months'        => bulan_list(),
             'categories'    => PaymentCategory::names(true),
             'category_meta' => PaymentCategory::meta(),
+            'can_master'    => can('master.manage'),
         ];
     }
 

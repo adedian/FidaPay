@@ -86,6 +86,28 @@
     }).then(function () { busy = false; App.setLoading(btn, false); });
   });
 
+  /* ---------- Hapus transaksi ---------- */
+  var db = $('#act-delete');
+  if (db) {
+    db.addEventListener('click', function () {
+      App.confirm({
+        title: 'Hapus transaksi pembayaran?',
+        message: 'Transaksi dihapus dari daftar. Nominalnya dikembalikan ke sisa tagihan terkait dan status tagihan dihitung ulang. Tindakan ini tercatat di Audit Log.',
+        details: [
+          { label: 'No. Transaksi', value: rc.code }, { label: 'Nama Santri', value: rc.student.name }, { label: 'Tanggal', value: Pay.fmtDate(rc.date) },
+          { label: 'Total Nominal', value: App.rupiah(rc.total), total: true }
+        ],
+        confirmText: 'Hapus Transaksi', tone: 'danger'
+      }).then(function (yes) {
+        if (!yes) { return; }
+        App.setLoading(db, true, 'Menghapus...');
+        return App.api('api/payments/' + rc.id, { method: 'DELETE' })
+          .then(function () { location.href = App.url('pembayaran') + '?deleted=' + encodeURIComponent(rc.code); })
+          .catch(function (e) { App.setLoading(db, false); App.toast('error', e.message, { duration: 9000 }); if (e.status === 404) { location.href = App.url('pembayaran'); } });
+      });
+    });
+  }
+
   function reload() {
     return App.api('api/payments/' + rc.id, { headers: { 'X-Background-Poll': '1' } })
       .then(function (res) { rc = res.data.receipt; render(); }).catch(function () { /* polling berikutnya akan mencoba lagi */ });

@@ -15,7 +15,7 @@
 
   var raw;
   try { raw = JSON.parse($('#pay-list-data').textContent); } catch (e) { return; }
-  var TODAY = raw.today, Pay = App.Pay;
+  var TODAY = raw.today, Pay = App.Pay, canDelete = !!raw.can_delete;
   Pay.setCategories(raw.category_meta);
 
   var F = raw.filters;
@@ -89,8 +89,27 @@
       if (voided) { el('span', 'badge badge-muted', 'Dibatalkan', st); } else { el('span', 'badge badge-success', 'Berhasil', st); }
       var ac = el('td', 'col-actions', null, tr);
       var v = iconBtn(ac, 'a', 'eye', 'Detail', 'Detail'); v.href = App.url('pembayaran/' + t.id);
+      if (canDelete) { iconBtn(ac, 'button', 'trash', 'Hapus transaksi', 'Hapus').addEventListener('click', function () { remove(t); }); }
     });
     lastIds = data.items.map(function (t) { return t.id; });
+  }
+
+  /* Hapus transaksi: konfirmasi memuat identitas transaksi; server mengembalikan sisa tagihan & mencatat audit. */
+  function remove(t) {
+    App.confirm({
+      title: 'Hapus transaksi pembayaran?',
+      message: 'Transaksi dihapus dari daftar. Nominalnya dikembalikan ke sisa tagihan terkait dan status tagihan dihitung ulang. Tindakan ini tercatat di Audit Log.',
+      details: [
+        { label: 'No. Transaksi', value: t.code }, { label: 'Nama Santri', value: t.student }, { label: 'Tanggal', value: Pay.fmtDate(t.date) },
+        { label: 'Total Nominal', value: App.rupiah(t.total), total: true }
+      ],
+      confirmText: 'Hapus Transaksi', tone: 'danger'
+    }).then(function (yes) {
+      if (!yes) { return; }
+      return App.api('api/payments/' + t.id, { method: 'DELETE' })
+        .then(function (res) { App.toast('success', res.message); return load(); })
+        .catch(function (e) { App.toast('error', e.message, { duration: 9000 }); if (e.status === 404) { load(); } });
+    });
   }
 
   function renderPager() {
@@ -100,7 +119,17 @@
       onPerPage: function (n) { state.per_page = n; state.page = 1; load(); }
     });
   }
-  function render() { updateFilterCount(); renderSummary(); renderRows(); renderPager(); }
+  /* Tombol Cetak Laporan membawa filter yang sedang aktif (tanpa urutan/halaman: laporan selalu urut tanggal). */
+  function updatePrintLink() {
+    var a = $('#btn-print-report'); if (!a) { return; }
+    var p = new URLSearchParams();
+    ['q', 'category', 'from', 'to'].forEach(function (k) { if (state[k]) { p.set(k, state[k]); } });
+    if (state.bank_id) { p.set('bank_id', state.bank_id); }
+    if (raw.filters.student_id) { p.set('student_id', raw.filters.student_id); }
+    var qs = p.toString();
+    a.href = App.url('print/laporan-pembayaran') + (qs ? '?' + qs : '');
+  }
+  function render() { updateFilterCount(); updatePrintLink(); renderSummary(); renderRows(); renderPager(); }
 
   function load(opts) {
     opts = opts || {};
@@ -118,6 +147,8 @@
 
   var sorter = App.Table.sortHeaders($('#thead'), state, function () { state.page = 1; load(); });
   syncControls(); render();
+  var deletedCode = new URLSearchParams(location.search).get('deleted');
+  if (deletedCode) { App.toast('success', 'Transaksi ' + deletedCode + ' dihapus. Sisa tagihan sudah dikembalikan.'); var q0 = queryString(); history.replaceState(null, '', location.pathname + (q0 ? '?' + q0 : '')); }
 
   function bind(c, key, num) { c.addEventListener('change', function () { state[key] = num ? (parseInt(c.value, 10) || 0) : c.value; state.page = 1; load(); }); }
   ctl.q.addEventListener('input', App.debounce(function () { state.q = ctl.q.value.trim(); state.page = 1; load(); }, 260));

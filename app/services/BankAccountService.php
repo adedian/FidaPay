@@ -66,6 +66,7 @@ final class BankAccountService
         $d = ['name' => $name, 'type' => $type, 'bank_name' => $bank !== '' ? $bank : null, 'account_number' => $number !== '' ? $number : null,
               'account_holder' => $holder !== '' ? $holder : null, 'is_active' => $active];
 
+        $newId = 0;
         try {
             Database::transaction(function () use ($id, $d, $existing, $actor, &$newId): void {
                 if (BankAccount::nameTaken($d['name'], $id ?? 0)) {
@@ -97,7 +98,7 @@ final class BankAccountService
             }
             throw $e;
         }
-        return ['ok' => true, 'created' => $id === null];
+        return ['ok' => true, 'created' => $id === null, 'id' => $id ?? (int) $newId];
     }
 
     /** Hapus hanya bila belum pernah dipakai; yang sudah dipakai cukup dinonaktifkan (riwayat tetap utuh). */

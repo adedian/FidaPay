@@ -12,6 +12,7 @@ $this->section('topbar'); ?>
 $this->section('actions'); ?>
     <a class="btn btn-secondary" href="<?= e(url('/print/pembayaran/' . $r['id'])) ?>" id="act-print"><?= icon('printer') ?>Cetak Bukti</a>
     <?php if ($initial['can_void']): ?><button type="button" class="btn btn-secondary" id="act-void"><?= icon('circle-x') ?>Batalkan Pembayaran</button><?php endif; ?>
+    <?php if (!empty($initial['can_delete'])): ?><button type="button" class="btn btn-secondary btn-danger-ghost" id="act-delete"><?= icon('trash') ?>Hapus Transaksi</button><?php endif; ?>
 <?php $this->endSection(); ?>
 
 <div class="alert alert-danger mb-4" id="void-banner" role="status" hidden><?= icon('circle-x') ?><div id="void-text"></div></div>

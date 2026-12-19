@@ -308,11 +308,6 @@ final class StudentService
             }
         }
 
-        $dawis = $str('dawis_blok');
-        if (mb_strlen($dawis) > 100) {
-            $e['dawis_blok'] = 'Dawis/Blok maksimal 100 karakter.';
-        }
-
         $fees = self::cleanFees($in['fees'] ?? null, $e);
 
         $status = $existing['status'] ?? 'aktif';
@@ -336,7 +331,6 @@ final class StudentService
             'name'         => $name,
             'jenjang'      => $jenjang,
             'kelas'        => $kelas,
-            'dawis_blok'   => $dawis === '' ? null : $dawis,
             'status'       => $status,
             'fees'         => $fees,
         ], $e];
@@ -414,7 +408,7 @@ final class StudentService
     /** Ringkasan perubahan untuk audit log. */
     private static function diff(array $old, array $new): array
     {
-        $labels = ['name' => 'Nama', 'jenjang' => 'Jenjang', 'kelas' => 'Kelas', 'nis' => 'NIS', 'no_urut' => 'No. urut', 'dawis_blok' => 'Dawis/Blok', 'status' => 'Status'];
+        $labels = ['name' => 'Nama', 'jenjang' => 'Jenjang', 'kelas' => 'Kelas', 'nis' => 'NIS', 'no_urut' => 'No. urut', 'status' => 'Status'];
         $out = [];
         foreach ($labels as $k => $label) {
             if ((string) ($old[$k] ?? '') !== (string) ($new[$k] ?? '')) {

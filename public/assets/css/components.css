@@ -625,9 +625,16 @@
 .promo-status .segmented button[aria-pressed="true"][data-v="naik"] { background: var(--success-50); color: var(--success-700); box-shadow: inset 0 0 0 1px var(--success-200); }
 .promo-status .segmented button[aria-pressed="true"][data-v="tidak_naik"] { background: var(--beige-50); color: var(--gold-700); box-shadow: inset 0 0 0 1px var(--gold-400); }
 
-/* Teks panjang tanpa spasi (nama, keterangan, URL) memecah baris, bukan melebarkan tabel */
-.table td, .table th { overflow-wrap: anywhere; }
+/* Tata letak tabel: kolom tidak boleh menyempit sampai teks pecah per huruf. Teks panjang tanpa spasi (nama, URL) tetap
+   dipecah di batas kata saja (break-word tidak mengecilkan lebar minimum kolom, tidak seperti anywhere); bila kolom
+   terlalu banyak, tabel digulir menyamping di dalam wadahnya (.table-wrap), bukan dipadatkan. */
+.table td, .table th { overflow-wrap: break-word; word-break: normal; }
 .table td.nowrap, .table th.nowrap, .table .nowrap { overflow-wrap: normal; }
+.table td.num, .table th.num { white-space: nowrap; font-variant-numeric: tabular-nums; }   /* nominal rupiah: satu baris, rata kanan */
+.table td .badge { white-space: nowrap; }
+.table td.cell-desc, .table td.recap-name { overflow-wrap: anywhere; }                        /* kolom teks bebas: boleh dipecah agar tidak melebarkan tabel */
+.table th:first-child, .table td:first-child { min-width: 2.5rem; }
+.fee-table td:nth-child(2), .fee-table th:nth-child(2) { min-width: 9.5rem; }                 /* kolom Nama pada tarif santri */
 
 /* ==========================================================================
    Revisi 2 — Dashboard: Saldo Tabungan Setiap Kelas
@@ -1222,3 +1229,49 @@ tr.is-added td { animation: row-flash 1.6s var(--ease); }
 .aj-hist-amt { font-weight: 700; font-variant-numeric: tabular-nums; }
 .pd-acc-card .pd-acc-adjust { justify-self: start; margin-top: var(--space-1); }
 .aj-hist-amt.is-masuk { color: var(--masuk); } .aj-hist-amt.is-keluar { color: var(--keluar); }
+
+/* ---------- Rekap Tarif Transaksi & Rekap Tagihan Santri ---------- */
+.recap-table { min-width: 720px; }
+.recap-table th.col-no, .recap-table td.col-no { width: 3.5rem; text-align: center; color: var(--muted); }
+.recap-table td.recap-name { min-width: 11rem; max-width: 24rem; overflow-wrap: anywhere; }
+.recap-table td.num, .recap-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.recap-table tr.recap-group th { position: static; background: var(--beige-50); color: var(--gold-700); text-align: left; font-size: var(--text-base); border-top: 1px solid var(--line); }
+.recap-table tr.recap-subtotal td { background: var(--sage-50); font-weight: 600; border-bottom: 1px solid var(--line-strong); }
+.recap-table tfoot td { background: var(--sage-50); font-weight: 700; border-top: 2px solid var(--line-strong); border-bottom: 0; }
+.recap-table tbody tr.recap-subtotal:hover { background: var(--sage-50); }
+.recap-table td.recap-empty { padding: var(--space-8) var(--space-4); text-align: center; color: var(--muted); }
+.recap-note { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--muted); line-height: 1.55; }
+.stat-value--badge { white-space: normal; }
+.grid-3.hist-stats { gap: var(--space-4); }
+@media (max-width: 760px) {
+  .grid-3.hist-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+}
+@media (max-width: 480px) { .grid-3.hist-stats { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Tambah Cepat (Master Data dari dalam form) ---------- */
+.label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: 6px; }
+.label-row .label { margin: 0; }
+.quick-add-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 1.75rem; padding: 0 var(--space-3);
+  border: 1px dashed var(--emerald-700); border-radius: 999px; background: transparent; color: var(--emerald-700);
+  font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.quick-add-btn .icon { width: .9rem; height: .9rem; }
+.quick-add-btn:hover { background: var(--sage-100); color: var(--green-900); border-style: solid; }
+.quick-add-btn:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.pay-cats-add { display: flex; margin-top: var(--space-3); }
+dialog.modal .field-error { min-height: 0; }
+
+/* Rekap pada layar sempit: tabel menjadi kartu (mekanisme .table-stack), baris grup/subtotal/total tetap terbaca */
+@container tw (max-width: 800px) {
+  .recap-table th.col-no, .recap-table td.col-no { width: auto; text-align: left; }
+  .recap-table.table-stack td.num { text-align: left; }
+  .table-stack tr.recap-group { display: block; padding: var(--space-2) var(--space-3); background: var(--beige-50); border: 0; border-radius: var(--radius); }
+  .table-stack tr.recap-group th { display: block; padding: 0; background: transparent; border: 0; }
+  .table-stack tr.recap-subtotal, .table-stack tfoot tr.recap-total { background: var(--sage-50); }
+  .table-stack tr.recap-emptyrow { display: block; padding: var(--space-6) var(--space-4); text-align: center; }
+  .table-stack tr.recap-subtotal td, .table-stack tfoot td { background: transparent; border: 0; }
+  .table-stack td.recap-fill { display: none; }
+  .table-stack td.recap-empty { padding: 0; }
+  .table-stack td.recap-name { max-width: none; }
+}

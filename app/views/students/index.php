@@ -50,7 +50,6 @@ $this->endSection(); ?>
                 <th data-sort="name" data-stack="title">Nama</th>
                 <th data-sort="kelas">Jenjang / Kelas</th>
                 <th data-sort="urut" class="num">No. Urut</th>
-                <th>Dawis / Blok</th>
                 <th>Tarif Tagihan</th>
                 <?php if ($tab): ?><th data-sort="saldo" class="num">Saldo</th><?php endif; ?>
                 <th>Status</th>
@@ -110,12 +109,6 @@ $this->endSection(); ?>
                     <input class="input" id="sd-urut" name="no_urut" inputmode="numeric" maxlength="4" autocomplete="off">
                     <?php if ($tab): ?><span class="hint">Dipakai pada cetakan rekap.</span><?php endif; ?>
                     <span class="field-error" id="err-no_urut"></span>
-                </div>
-                <div class="field" data-field="dawis_blok">
-                    <label class="label" for="sd-dawis">Dawis / Blok</label>
-                    <input class="input" id="sd-dawis" name="dawis_blok" maxlength="100" autocomplete="off">
-                    <?php if ($tab): ?><span class="hint">Dipakai pada cetakan rekap.</span><?php endif; ?>
-                    <span class="field-error" id="err-dawis_blok"></span>
                 </div>
                 <div class="field span-2" data-field="status" id="sd-status-field" hidden>
                     <label class="label" for="sd-status">Status</label>

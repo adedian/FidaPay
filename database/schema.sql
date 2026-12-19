@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 -- ----------------------------------------------------------------------------
 -- students  (master santri)
 --   no_urut    : "NO. URUT" pada cetakan rekap
---   dawis_blok : "DAWIS / BLOK" pada cetakan rekap
+--   dawis_blok : TIDAK DIPAKAI lagi oleh aplikasi (field Dawis/Blok dihapus dari form & tampilan). Kolom dipertahankan agar data lama aman.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `students` (
   `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS `students` (
   `name`         VARCHAR(100) NOT NULL,
   `jenjang`      VARCHAR(10) NOT NULL,
   `kelas`        VARCHAR(20)  NOT NULL,
-  `dawis_blok`   VARCHAR(100) NULL,
+  `dawis_blok`   VARCHAR(100) NULL COMMENT 'tidak dipakai lagi; dipertahankan untuk data lama',
   `status`       ENUM('aktif','nonaktif','alumni') NOT NULL DEFAULT 'aktif',
   `graduated_at` DATE NULL,
   `graduation_year` SMALLINT UNSIGNED NULL,
@@ -318,6 +318,9 @@ CREATE TABLE IF NOT EXISTS `payment_receipts` (
   `voided_at`       DATETIME NULL COMMENT 'terisi = dibatalkan (detailnya ikut dibatalkan, riwayat tetap ada)',
   `voided_by`       INT UNSIGNED NULL,
   `void_reason`     VARCHAR(255) NULL,
+  `deleted_at`      DATETIME NULL COMMENT 'terisi = transaksi dihapus (disembunyikan dari aplikasi; migrasi 013)',
+  `deleted_by`      INT UNSIGNED NULL,
+  `delete_reason`   VARCHAR(255) NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_receipt_code` (`receipt_code`),
   UNIQUE KEY `uq_receipt_key` (`request_key`),
@@ -325,6 +328,7 @@ CREATE TABLE IF NOT EXISTS `payment_receipts` (
   KEY `idx_receipt_date` (`receipt_date`),
   KEY `idx_receipt_bank` (`bank_account_id`),
   KEY `idx_receipt_voided` (`voided_at`),
+  KEY `idx_receipt_deleted` (`deleted_at`),
   CONSTRAINT `chk_receipt_total` CHECK (`total_amount` > 0),
   CONSTRAINT `fk_receipt_student`    FOREIGN KEY (`student_id`)      REFERENCES `students` (`id`)      ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_receipt_bank`       FOREIGN KEY (`bank_account_id`) REFERENCES `bank_accounts` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -481,13 +485,13 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 012
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 013
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2'), ('012_penyesuaian_saldo');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2'), ('012_penyesuaian_saldo'), ('013_hapus_transaksi');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 

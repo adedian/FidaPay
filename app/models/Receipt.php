@@ -13,6 +13,7 @@ use App\Core\Database;
 final class Receipt
 {
     public const STATUSES = ['aktif' => 'Berhasil', 'batal' => 'Dibatalkan'];
+    public const REPORT_LIMIT = 3000; // batas baris laporan cetak
 
     private const SORTS = [
         'date'  => 'r.receipt_date {dir}, r.id {dir}',
@@ -78,6 +79,64 @@ final class Receipt
         Database::execute('UPDATE payment_installments SET deleted_at = NOW(), deleted_by = ? WHERE receipt_id = ? AND deleted_at IS NULL', [$userId, $id]);
     }
 
+    /**
+     * Hapus transaksi (soft delete): baris transaksi ditandai dihapus DAN dibatalkan, detail pembayarannya di-soft-delete.
+     * Akibatnya sisa tagihan kembali otomatis (terbayar = SUM detail aktif) dan saldo kas/rekening tidak lagi menghitungnya.
+     * Baris tetap ada sebagai jejak; siapa/kapan/alasan tersimpan di sini dan di Audit Log. Panggil di dalam transaksi DB.
+     */
+    public static function softDelete(int $id, int $userId, string $reason): void
+    {
+        Database::execute(
+            'UPDATE payment_receipts
+                SET deleted_at = NOW(), deleted_by = ?, delete_reason = ?,
+                    voided_at = COALESCE(voided_at, NOW()), voided_by = COALESCE(voided_by, ?), void_reason = COALESCE(void_reason, ?)
+              WHERE id = ? AND deleted_at IS NULL',
+            [$userId, $reason, $userId, 'Transaksi dihapus', $id]
+        );
+        Database::execute(
+            'UPDATE payment_installments SET deleted_at = COALESCE(deleted_at, NOW()), deleted_by = COALESCE(deleted_by, ?) WHERE receipt_id = ?',
+            [$userId, $id]
+        );
+    }
+
+    /**
+     * Baris laporan pembayaran (satu baris per detail pembayaran AKTIF, urut tanggal): dasar cetak 6 kolom.
+     * Hanya transaksi berhasil (tidak dibatalkan/dihapus). Mengikuti filter daftar Pembayaran.
+     * @return array<int,array{date:string,code:string,bank:?string,uraian:string,amount:int,student_id:int,student:string,receipt_id:int}>
+     */
+    public static function reportLines(array $f, int $limit = self::REPORT_LIMIT + 1): array
+    {
+        [$where, $params] = self::where($f);
+        $line = '';
+        if (!empty($f['category']) && PaymentCategory::exists((string) $f['category'])) {
+            $line = ' AND it.category = ?';
+            $params[] = $f['category'];
+        }
+        $rows = Database::fetchAll(
+            "SELECT r.id AS receipt_id, r.receipt_code, r.receipt_date, r.student_id, s.name AS student_name, b.name AS bank_name,
+                    n.amount, it.category, it.period_month, it.period_year, it.description
+               FROM payment_installments n
+               JOIN payment_receipts r ON r.id = n.receipt_id
+               JOIN payment_items it ON it.id = n.item_id
+               JOIN students s ON s.id = r.student_id
+               LEFT JOIN bank_accounts b ON b.id = r.bank_account_id
+               {$where} AND r.voided_at IS NULL AND n.deleted_at IS NULL{$line}
+              ORDER BY r.receipt_date, r.id, n.id
+              LIMIT " . max(1, $limit),
+            $params
+        );
+        return array_map(static fn (array $r): array => [
+            'receipt_id' => (int) $r['receipt_id'],
+            'date'       => (string) $r['receipt_date'],
+            'code'       => (string) $r['receipt_code'],
+            'bank'       => $r['bank_name'],
+            'uraian'     => Invoice::uraian((string) $r['category'], $r['period_month'] === null ? null : (int) $r['period_month'], $r['period_year'] === null ? null : (int) $r['period_year'], $r['description']),
+            'amount'     => (int) $r['amount'],
+            'student_id' => (int) $r['student_id'],
+            'student'    => (string) $r['student_name'],
+        ], $rows);
+    }
+
     /** Transaksi lengkap (kepala + detail + sisa) untuk halaman detail/cetak. null bila tidak ada. */
     public static function find(int $id): ?array
     {
@@ -90,7 +149,7 @@ final class Receipt
                LEFT JOIN bank_accounts b ON b.id = r.bank_account_id
                LEFT JOIN users u ON u.id = r.created_by
                LEFT JOIN users vu ON vu.id = r.voided_by
-              WHERE r.id = ?',
+              WHERE r.id = ? AND r.deleted_at IS NULL',
             [$id]
         );
         if ($r === null) {
@@ -125,6 +184,7 @@ final class Receipt
                 'detail'         => $detail,
                 'notes'          => $d['notes'],
                 'label'          => PaymentCategory::name($d['category']) . ($detail !== '' ? ' — ' . $detail : ''),
+                'uraian'         => Invoice::uraian($d['category'], $m, $y, $d['description']),
                 'due'            => $due,
                 'amount'         => (int) $d['amount'],
                 // sisa tagihan tepat setelah pembayaran ini (berurutan menurut waktu pencatatan); transaksi batal tidak punya
@@ -161,7 +221,7 @@ final class Receipt
     /** @return array{0:string,1:array}; alias: r = payment_receipts, s = students */
     private static function where(array $f): array
     {
-        $sql = ['1 = 1'];
+        $sql = ['r.deleted_at IS NULL'];
         $p   = [];
 
         foreach (array_slice(preg_split('/\s+/u', trim((string) ($f['q'] ?? ''))) ?: [], 0, 5) as $tok) {

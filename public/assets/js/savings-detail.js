@@ -33,7 +33,7 @@
   function renderProfile() {
     var s = profile.student, m = profile.summary;
     ['name', 'jenjang', 'kelas', 'code'].forEach(function (k) { Array.prototype.forEach.call(document.querySelectorAll('[data-f="' + k + '"]'), function (n) { n.textContent = s[k]; }); });
-    ['nis', 'no_urut', 'dawis_blok'].forEach(function (k) { var n = $('[data-f="' + k + '"]'); if (n) { n.textContent = dash(s[k]); } });
+    ['nis', 'no_urut'].forEach(function (k) { var n = $('[data-f="' + k + '"]'); if (n) { n.textContent = dash(s[k]); } });
     var title = $('.page-title'); if (title) { title.textContent = s.name; }
     var lead = $('.page-lead'); if (lead) { lead.textContent = (s.status === 'alumni' ? 'Alumni • ' + s.jenjang + ' — Kelas terakhir ' : s.jenjang + ' — Kelas ') + s.kelas + ' • ID ' + s.code; }
     var active = s.status === 'aktif';

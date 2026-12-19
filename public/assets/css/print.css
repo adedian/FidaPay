@@ -107,3 +107,32 @@
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Tabel pembayaran enam kolom: No | Tanggal | No Pembayaran | Bayar Melalui | Uraian | Nominal (A4 potret) */
+.pay-table { table-layout: fixed; font-size: 10pt; }
+.pay-table col.c-no { width: 6%; } .pay-table col.c-tgl { width: 13%; } .pay-table col.c-kode { width: 21%; }
+.pay-table col.c-via { width: 15%; } .pay-table col.c-ura { width: 30%; } .pay-table col.c-nom { width: 15%; }
+.pay-table th, .pay-table td { overflow-wrap: anywhere; padding: 4px 6px; }
+.pay-table .ctr { text-align: center; }
+.pay-table .nowrap { white-space: nowrap; }
+.pay-table tfoot { display: table-row-group; } /* total hanya di akhir laporan, tidak berulang tiap halaman */
+
+/* Rekap Tarif Transaksi (A4 lanskap) & Rekap Tagihan Santri */
+@page wide { size: A4 landscape; margin: 12mm; }
+.sheet--wide { width: 297mm; min-height: 210mm; page: wide; }
+@media print { .sheet--wide { page: wide; } }
+.rekap-tarif-table, .rekap-tagihan-table { table-layout: fixed; font-size: 10pt; }
+.rekap-tarif-table th, .rekap-tarif-table td, .rekap-tagihan-table th, .rekap-tagihan-table td { overflow-wrap: anywhere; }
+.rekap-tarif-table col.c-no, .rekap-tagihan-table col.c-no { width: 5%; }
+.rekap-tarif-table col.c-jenis { width: 21%; } .rekap-tarif-table col.c-nom { width: 11%; }
+.rekap-tarif-table col.c-n { width: 9%; } .rekap-tarif-table col.c-rp { width: 12%; }
+.rekap-tarif-table thead th, .rekap-tagihan-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
+.rekap-tagihan-table col.c-kat { width: 14%; } .rekap-tagihan-table col.c-ket { width: 27%; }
+.rekap-tagihan-table col.c-nama { width: 29%; } .rekap-tagihan-table col.c-nis { width: 12%; }
+.rekap-tagihan-table col.c-rp { width: 14%; } .rekap-tagihan-table col.c-st { width: 13%; }
+.rekap-tarif-table .ctr, .rekap-tagihan-table .ctr { text-align: center; }
+.rekap-tarif-table tr.grp td { background: #FBE5D6; font-weight: 700; }
+.rekap-tarif-table tr.sub td { font-weight: 700; background: #F5F5F5; }
+.rekap-tarif-table tfoot, .rekap-tagihan-table tfoot { display: table-row-group; }
+.rekap-tarif-table tbody { break-inside: auto; }
+.lap-summary th { width: 26%; }

@@ -51,7 +51,7 @@ $typeIcons = ['spp' => 'graduation-cap', 'antar_jemput' => 'car', 'lainnya' => '
         <div class="form-section form-section--stack">
             <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">2</span><div><h3>Kategori Tagihan</h3><p><?= $edit ? 'Kategori tidak dapat diubah. Hapus tagihan lalu buat ulang bila salah kategori.' : 'Kolom isian di bawah menyesuaikan kategori yang dipilih.' ?></p></div></div>
             <div class="field" data-field="category">
-                <span class="label" id="cat-label">Kategori</span>
+                <div class="label-row"><span class="label" id="cat-label">Kategori</span><span id="qa-cat-slot"></span></div>
                 <div class="pay-cats" id="cat-tiles" role="radiogroup" aria-labelledby="cat-label">
                     <?php foreach ($initial['categories'] as $k => $label):
                         $cm = $initial['category_meta'][$k] ?? ['type' => 'lainnya', 'hint' => '']; ?>
@@ -70,7 +70,7 @@ $typeIcons = ['spp' => 'graduation-cap', 'antar_jemput' => 'car', 'lainnya' => '
             <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">3</span><div><h3 id="detail-title">Detail Tagihan</h3><p>Nominal terisi otomatis dari tarif santri bila ada; dapat diubah.</p></div></div>
             <div class="form-grid-3">
                 <div class="field span-3" data-field="description" id="g-desc" hidden>
-                    <label class="label" for="f-desc"><span id="l-desc">Nama / Jenis Tagihan</span> <span class="req" id="r-desc" aria-hidden="true">*</span></label>
+                    <div class="label-row"><label class="label" for="f-desc"><span id="l-desc">Nama / Jenis Tagihan</span> <span class="req" id="r-desc" aria-hidden="true">*</span></label><span id="qa-desc-slot"></span></div>
                     <input class="input" id="f-desc" maxlength="150" list="desc-list" placeholder="Contoh: Biaya kegiatan">
                     <datalist id="desc-list"></datalist>
                     <span class="field-error" id="err-description"></span>
@@ -131,5 +131,6 @@ $typeIcons = ['spp' => 'graduation-cap', 'antar_jemput' => 'car', 'lainnya' => '
 <?php $this->section('scripts'); ?>
 <script src="<?= e(asset('js/combobox.js')) ?>" defer></script>
 <script src="<?= e(asset('js/payments-common.js')) ?>" defer></script>
+<?php if (!empty($initial['can_master']) && !$edit): ?><script src="<?= e(asset('js/quick-add.js')) ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('js/invoices-form.js')) ?>" defer></script>
 <?php $this->endSection(); ?>

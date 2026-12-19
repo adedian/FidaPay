@@ -8,12 +8,15 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\AuditLog;
+use App\Models\BankAccount;
 use App\Models\Invoice;
+use App\Models\PaymentCategory;
 use App\Models\Receipt;
 use App\Models\Report;
 use App\Models\Student;
 use App\Services\FeatureService;
 use App\Services\PrintService;
+use App\Services\ReceiptService;
 use App\Services\ReportService;
 
 /** Pratinjau & cetak. Dokumen dicetak oleh browser (window.print) memakai CSS @media print khusus. */
@@ -73,6 +76,40 @@ final class PrintController extends Controller
             'back'    => ['/tagihan/' . $id, 'Detail Tagihan'],
             'action'  => url('/print/tagihan/' . $id),
             'logRef'  => 'tagihan:' . $id,
+        ], 'layouts/print');
+    }
+
+    /**
+     * GET /print/laporan-pembayaran — Laporan Pembayaran enam kolom (No, Tanggal, No Pembayaran, Bayar Melalui, Uraian, Nominal).
+     * Mengikuti filter daftar Pembayaran (santri, kas/rekening, kategori, tanggal, pencarian); hanya transaksi berhasil.
+     */
+    public function paymentsReport(Request $request): Response
+    {
+        $f = ReceiptService::filtersFromQuery($request->query());
+        $f['status'] = 'aktif';
+        $lines = Receipt::reportLines($f);
+        $over  = count($lines) > Receipt::REPORT_LIMIT;
+        if ($over) {
+            $lines = array_slice($lines, 0, Receipt::REPORT_LIMIT);
+        }
+        $student = $f['student_id'] > 0 ? Student::find($f['student_id']) : null;
+        $bank    = $f['bank_id'] > 0 ? BankAccount::find($f['bank_id']) : null;
+        $user    = Auth::user();
+
+        $hidden = array_filter(['q' => $f['q'], 'bank_id' => $f['bank_id'] ?: '', 'category' => $f['category'], 'student_id' => $f['student_id'] ?: ''], static fn ($v) => $v !== '');
+        return $this->view('print/laporan_pembayaran', [
+            'f'         => $f,
+            'lines'     => $lines,
+            'over'      => $over,
+            'student'   => $student,
+            'bankLabel' => $bank['name'] ?? '',
+            'catLabel'  => $f['category'] !== '' ? PaymentCategory::name($f['category']) : '',
+            'p'         => ['from' => $f['from'], 'to' => $f['to'], 'rows' => 0, 'meta' => !empty($request->query('meta'))],
+            'by'        => (string) $user['name'],
+            'back'      => ['/pembayaran' . ($f['student_id'] > 0 ? '?student_id=' . $f['student_id'] : ''), 'Pembayaran'],
+            'action'    => url('/print/laporan-pembayaran'),
+            'hidden'    => $hidden,
+            'logRef'    => 'laporan-pembayaran',
         ], 'layouts/print');
     }
 
@@ -152,6 +189,21 @@ final class PrintController extends Controller
                 return $this->success(null, 'Tercatat');
             }
             return $this->error('Referensi cetak tidak dikenal.', 422);
+        }
+        if ($ref === 'laporan-pembayaran') {
+            if (!can('payments.view')) {
+                return $this->error('Anda tidak memiliki akses.', 403);
+            }
+            AuditLog::record('Mencetak', 'Cetak', null, 'Laporan Pembayaran oleh ' . $user['name']);
+            return $this->success(null, 'Tercatat');
+        }
+        if ($ref === 'rekap-tarif' || $ref === 'rekap-tagihan' || preg_match('/^rekap-tagihan:(\d+)$/', $ref, $m)) {
+            if (!can('payments.view')) {
+                return $this->error('Anda tidak memiliki akses.', 403);
+            }
+            $what = $ref === 'rekap-tarif' ? 'Rekap Tarif Transaksi' : ($ref === 'rekap-tagihan' ? 'Rekap Tagihan Santri (semua)' : 'Rekap Tagihan Santri — ' . (Student::find((int) $m[1])['name'] ?? '#' . $m[1]));
+            AuditLog::record('Mencetak', 'Cetak', null, $what . ' oleh ' . $user['name']);
+            return $this->success(null, 'Tercatat');
         }
         if (preg_match('/^tagihan:(\d+)$/', $ref, $m)) {
             $inv = can('payments.view') ? Invoice::find((int) $m[1]) : null;

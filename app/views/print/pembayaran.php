@@ -31,27 +31,18 @@ $this->partial('partials/print_toolbar', [
                 <div><dt>Nama Santri</dt><dd>:</dd><dd class="v"><?= e($receipt['student']['name']) ?></dd></div>
                 <div><dt>NIS / ID</dt><dd>:</dd><dd class="v"><?= e($receipt['student']['nis'] ?: $receipt['student']['code']) ?></dd></div>
                 <div><dt>Jenjang / Kelas</dt><dd>:</dd><dd class="v"><?= e($receipt['jenjang'] . ' ' . $receipt['kelas']) ?></dd></div>
-                <?php if ($receipt['bank'] !== null): ?><div><dt>Sumber Pembayaran</dt><dd>:</dd><dd class="v"><?= e(($receipt['bank']['type'] === 'kas' ? 'Kas — ' : 'Rekening — ') . $receipt['bank']['name']) ?></dd></div><?php endif; ?>
                 <?php if (!empty($receipt['notes'])): ?><div><dt>Keterangan</dt><dd>:</dd><dd class="v"><?= e($receipt['notes']) ?></dd></div><?php endif; ?>
             </dl>
 
             <h2 class="lap-h2">Rincian Pembayaran</h2>
-            <table class="lap-table">
-                <thead><tr><th>No</th><th>Kategori</th><th>Keterangan</th><th class="num">Tagihan</th><th class="num">Dibayar</th><th class="num">Sisa Setelah Bayar</th></tr></thead>
-                <tbody>
-                <?php foreach ($receipt['details'] as $i => $d): ?>
-                    <tr>
-                        <td><?= $i + 1 ?></td>
-                        <td><?= e($d['category_label']) ?></td>
-                        <td><?= e($d['detail']) ?><?php if (!empty($d['notes'])): ?><br><small><?= e($d['notes']) ?></small><?php endif; ?></td>
-                        <td class="num"><?= e(P::num($d['due'])) ?></td>
-                        <td class="num"><?= e(P::num($d['amount'])) ?></td>
-                        <td class="num"><?= $d['sisa_after'] === null ? '—' : e(P::num($d['sisa_after'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-                <tfoot><tr><td colspan="4">Total pembayaran</td><td class="num"><?= e(P::num($receipt['total'])) ?></td><td></td></tr></tfoot>
-            </table>
+            <?php
+            // Enam kolom: No | Tanggal | No Pembayaran | Bayar Melalui | Uraian | Nominal. Setiap detail tagihan = satu baris tersendiri.
+            $via   = $receipt['bank']['name'] ?? null;
+            $lines = array_map(static fn (array $d): array => [
+                'date' => $receipt['date'], 'code' => $receipt['code'], 'bank' => $via, 'uraian' => $d['uraian'], 'amount' => $d['amount'],
+            ], $receipt['details']);
+            $this->partial('print/_pay_table', ['lines' => $lines, 'total' => $void ? 0 : $receipt['total'], 'totalLabel' => 'Total Pembayaran']);
+            ?>
 
             <p class="bukti-state <?= $void ? 'is-belum' : 'is-lunas' ?>">
                 <?= $void ? 'DIBATALKAN — ' . e((string) $receipt['void_reason']) : 'PEMBAYARAN DITERIMA — ' . e(rupiah($receipt['total'])) ?>

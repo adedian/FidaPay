@@ -38,6 +38,28 @@
   }
   f.type.addEventListener('change', syncSource);
   syncSource();
+
+  /* ---------- Tambah Cepat: kas/rekening baru dari Master Data (hanya Super Admin; modal di quick-add.js) ---------- */
+  var bankSlot = $('#qa-bank-slot');
+  if (raw.can_master && bankSlot && App.QuickAdd) {
+    var bankBtn = App.QuickAdd.button('Tambah Cepat', 'Tambah kas/rekening baru ke Master Data tanpa meninggalkan form ini');
+    bankSlot.appendChild(bankBtn);
+    bankBtn.addEventListener('click', function () {
+      App.QuickAdd.open('rekening', {
+        defaults: { type: f.type.value || 'bank' },
+        existing: bankOpts.map(function (o) { return o.textContent.split(' — ')[0]; }),
+        onSaved: function (data) {
+          var b = data.item; if (!b) { return; }
+          var o = document.createElement('option'); o.value = String(b.id); o.textContent = b.label; o.dataset.type = b.type;
+          bankOpts.push(o);
+          f.type.value = b.type;           // pilih tipe sesuai sumber baru, lalu daftar disaring ulang
+          syncSource();
+          f.bank.value = String(b.id);
+          f.bank.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+    });
+  }
   var student = null, invoices = [], selected = {}, amounts = {}, submitting = false, preselect = raw.preselect || 0, loadSeq = 0;
   var requestKey = (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '') : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
   requestKey = requestKey.slice(0, 64);
