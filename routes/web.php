@@ -5,6 +5,7 @@ use App\Controllers\AlumniController;
 use App\Controllers\AuditController;
 use App\Controllers\AuthController;
 use App\Controllers\BankAccountController;
+use App\Controllers\MutationController;
 use App\Controllers\DashboardController;
 use App\Controllers\HomeController;
 use App\Controllers\InvoiceController;
@@ -155,6 +156,15 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->post('/api/payments', [PaymentController::class, 'store'], ['can:payments.create']);
     $router->post('/api/payments/{id:int}/void', [PaymentController::class, 'void'], ['can:payments.delete']);
     $router->delete('/api/payments/{id:int}', [PaymentController::class, 'destroy'], ['can:payments.delete']);
+
+    // Mutasi Kas & Bank: pemasukan/pengeluaran di luar pembayaran santri + saldo awal; buku besar gabungan dengan pembayaran
+    $router->get('/mutasi', [MutationController::class, 'index'], ['can:payments.view']);
+    $router->get('/api/mutations/list', [MutationController::class, 'list'], ['can:payments.view']);
+    $router->get('/api/mutations/export', [MutationController::class, 'export'], ['can:reports.export']);
+    $router->get('/api/mutations/{id:int}', [MutationController::class, 'get'], ['can:payments.view']);
+    $router->post('/api/mutations', [MutationController::class, 'store'], ['can:payments.create']);
+    $router->put('/api/mutations/{id:int}', [MutationController::class, 'update'], ['can:payments.edit']);
+    $router->post('/api/mutations/{id:int}/void', [MutationController::class, 'void'], ['can:payments.delete']);
 
     // Kenaikan kelas (Admin ke atas)
     $router->get('/santri/kenaikan', [PromotionController::class, 'index'], ['can:promotions.manage']);

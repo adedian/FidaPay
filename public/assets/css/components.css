@@ -1275,3 +1275,16 @@ dialog.modal .field-error { min-height: 0; }
   .table-stack td.recap-empty { padding: 0; }
   .table-stack td.recap-name { max-width: none; }
 }
+
+/* ---------- Mutasi Kas & Bank: kartu saldo per kas/rekening ---------- */
+.mut-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.mut-accounts:empty { display: none; }
+.mut-acc { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: var(--space-3) var(--space-4); background: var(--surface, #fff); border: 1px solid var(--line); border-radius: var(--radius-lg, 14px); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.mut-acc:hover { border-color: var(--green-700); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
+.mut-acc.is-active { border-color: var(--green-700); box-shadow: 0 0 0 2px rgba(47, 133, 90, .25); }
+.mut-acc.is-muted { opacity: .65; }
+.mut-acc-top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-sm, .85rem); }
+.mut-acc-top .icon { width: 16px; height: 16px; flex: none; }
+.mut-acc-name { font-weight: 600; color: var(--ink, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mut-acc-saldo { font-size: 1.25rem; font-weight: 700; }
+.mut-acc-sub { font-size: .78rem; color: var(--muted); }

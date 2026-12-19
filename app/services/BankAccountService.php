@@ -9,7 +9,7 @@ use App\Models\BankAccount;
 use App\Models\SyncState;
 use PDOException;
 
-/** Master Rekening (Super Admin): rekening sumber pembayaran. Hanya data acuan; tidak ada saldo/mutasi. */
+/** Master Kas & Rekening (Super Admin): sumber dana, saldo awal, dan Atur Saldo. Mutasi masuk/keluar ada di MutationService. */
 final class BankAccountService
 {
     public static function snapshot(): array
@@ -46,6 +46,29 @@ final class BankAccountService
         if (mb_strlen($holder) > 100) {
             $errors['account_holder'] = 'Nama pemilik maksimal 100 karakter.';
         }
+        // Saldo awal (opsional; hanya bila form mengirimkannya — permintaan lama tanpa kolom ini tidak mengubah saldo awal)
+        $withOpening = array_key_exists('opening_balance', $in);
+        $opening = 0;
+        $openingDate = null;
+        if ($withOpening) {
+            $raw = preg_replace('/\D+/', '', (string) $in['opening_balance']);
+            $opening = $raw === '' ? 0 : (int) $raw;
+            if ($opening > self::MAX_AMOUNT) {
+                $errors['opening_balance'] = 'Saldo awal terlalu besar.';
+            }
+            $od = trim((string) ($in['opening_date'] ?? ''));
+            if ($od !== '') {
+                $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $od);
+                if (!$dt || $dt->format('Y-m-d') !== $od) {
+                    $errors['opening_date'] = 'Tanggal saldo awal tidak valid.';
+                } else {
+                    $openingDate = $od;
+                }
+            }
+            if ($opening > 0 && $openingDate === null) {
+                $openingDate = date('Y-m-d');
+            }
+        }
         if ($errors) {
             return ['ok' => false, 'errors' => $errors, 'message' => 'Periksa kembali isian Anda.'];
         }
@@ -65,10 +88,14 @@ final class BankAccountService
         }
         $d = ['name' => $name, 'type' => $type, 'bank_name' => $bank !== '' ? $bank : null, 'account_number' => $number !== '' ? $number : null,
               'account_holder' => $holder !== '' ? $holder : null, 'is_active' => $active];
+        if ($withOpening) {
+            $d['opening_balance'] = $opening;
+            $d['opening_date'] = $openingDate;
+        }
 
         $newId = 0;
         try {
-            Database::transaction(function () use ($id, $d, $existing, $actor, &$newId): void {
+            Database::transaction(function () use ($id, $d, $existing, $actor, $withOpening, &$newId): void {
                 if (BankAccount::nameTaken($d['name'], $id ?? 0)) {
                     throw new \DomainException('Nama rekening sudah dipakai rekening lain.');
                 }
@@ -82,6 +109,9 @@ final class BankAccountService
                         if ((string) $existing[$k] !== (string) $d[$k]) {
                             $changes[] = $label . ' “' . $existing[$k] . '” → “' . $d[$k] . '”';
                         }
+                    }
+                    if ($withOpening && (int) $existing['opening'] !== (int) $d['opening_balance']) {
+                        $changes[] = 'saldo awal ' . rupiah((int) $existing['opening']) . ' → ' . rupiah((int) $d['opening_balance']);
                     }
                     if ($existing['is_active'] !== $d['is_active']) {
                         $changes[] = $d['is_active'] ? 'diaktifkan' : 'dinonaktifkan';
@@ -110,6 +140,9 @@ final class BankAccountService
         }
         if ($b['adj_count'] > 0) {
             return ['ok' => false, 'in_use' => true, 'message' => 'Kas/rekening ini memiliki ' . $b['adj_count'] . ' penyesuaian saldo dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
+        }
+        if ($b['mut_count'] > 0) {
+            return ['ok' => false, 'in_use' => true, 'message' => 'Kas/rekening ini memiliki ' . $b['mut_count'] . ' catatan mutasi dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];
         }
         if ($b['used_ever'] > 0) {
             return ['ok' => false, 'in_use' => true, 'message' => 'Rekening ini sudah tercatat pada ' . $b['used_ever'] . ' pembayaran dan tidak dapat dihapus. Nonaktifkan saja agar tidak muncul sebagai pilihan baru.'];

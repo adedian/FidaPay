@@ -1,4 +1,4 @@
-/* Master Data: tab Rekening (Super Admin) — rekening sumber pembayaran. Hanya data acuan: tanpa saldo, tanpa mutasi.
+/* Master Data: tab Kas & Rekening (Super Admin) — sumber dana pembayaran, saldo awal, dan Atur Saldo.
    Memakai pembantu dari master.js (App.MasterUi). Teks selalu lewat textContent. */
 (function () {
   'use strict';
@@ -28,7 +28,8 @@
       } else { el('span', 'muted', 'Belum diisi', bn); }
       var ho = el('td', null, null, tr);
       if (a.account_holder) { ho.textContent = a.account_holder; } else { el('span', 'muted', '—', ho); }
-      el('td', 'num tabular', String(a.used), tr);
+      var op = el('td', 'num tabular', null, tr);
+      if (a.opening) { op.textContent = App.rupiah(a.opening); if (a.opening_date) { el('div', 'cell-sub', 'per ' + a.opening_date.split('-').reverse().join('/'), op); } } else { el('span', 'muted', '—', op); }
       el('td', 'num amt', App.rupiah(a.saldo || 0), tr);
       el('span', 'badge ' + (a.is_active ? 'badge-success' : 'badge-muted'), a.is_active ? 'Aktif' : 'Nonaktif', el('td', null, null, tr));
       var ac = el('td', 'col-actions', null, tr);
@@ -51,6 +52,8 @@
     $('#acd-bank').value = a && a.bank_name ? a.bank_name : '';
     $('#acd-number').value = a && a.account_number ? a.account_number : '';
     $('#acd-holder').value = a && a.account_holder ? a.account_holder : '';
+    $('#acd-opening').value = a && a.opening ? App.formatMoney(a.opening) : '';
+    $('#acd-opening-date').value = a && a.opening_date ? a.opening_date : '';
     $('#acd-status').value = !a || a.is_active ? '1' : '0';
     dlg.showModal(); $('#acd-name').focus();
   }
@@ -67,7 +70,8 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault(); U.clearErrors(form, errBox);
     var btn = $('#acd-save');
-    var body = { type: $('#acd-type').value, name: $('#acd-name').value, bank_name: $('#acd-bank').value, account_number: $('#acd-number').value, account_holder: $('#acd-holder').value, is_active: $('#acd-status').value === '1' };
+    var body = { type: $('#acd-type').value, name: $('#acd-name').value, bank_name: $('#acd-bank').value, account_number: $('#acd-number').value, account_holder: $('#acd-holder').value, is_active: $('#acd-status').value === '1',
+      opening_balance: App.parseMoney($('#acd-opening').value), opening_date: $('#acd-opening-date').value };
     App.setLoading(btn, true, 'Menyimpan...');
     App.api(editing ? 'api/master/accounts/' + editing.id : 'api/master/accounts', { method: editing ? 'PUT' : 'POST', data: body })
       .then(function (res) { dlg.close(); App.toast('success', res.message); take(res.data); })
@@ -76,7 +80,7 @@
   });
 
   function deactivate(a) {
-    var body = { type: a.type, name: a.name, bank_name: a.bank_name || '', account_number: a.account_number || '', account_holder: a.account_holder || '', is_active: false };
+    var body = { type: a.type, name: a.name, bank_name: a.bank_name || '', account_number: a.account_number || '', account_holder: a.account_holder || '', is_active: false, opening_balance: a.opening || 0, opening_date: a.opening_date || '' };
     return App.api('api/master/accounts/' + a.id, { method: 'PUT', data: body })
       .then(function (res) { App.toast('success', (a.type === 'kas' ? 'Kas' : 'Rekening') + ' dinonaktifkan. Riwayat pembayaran tetap tersimpan.'); take(res.data); })
       .catch(function (err) { App.toast('error', err.message); });

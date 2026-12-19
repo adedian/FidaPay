@@ -292,7 +292,7 @@ $links = [
 <section class="tab-panel" id="panel-rekening" role="tabpanel" aria-labelledby="tab-rekening" hidden>
     <div class="alert alert-warning" id="ac-notready" role="status" hidden><?= icon('circle-alert') ?><div>Tabel rekening belum tersedia di database ini. Jalankan migrasi <b>008_tagihan_pembayaran_rekening</b> dan <b>010_tipe_kas_bank</b> terlebih dahulu.</div></div>
     <div class="cluster-between master-bar">
-        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Saldo di Dashboard dihitung dari pembayaran yang diterima; tidak ada mutasi bank dan tidak terhubung ke Cashflow. Gunakan <b>Atur Saldo</b> untuk mengisi saldo awal atau mengoreksi saldo. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
+        <p class="muted master-bar-text">Daftar <b>sumber dana</b> yang dipilih saat mencatat Pembayaran: bertipe <b>Kas</b> (uang tunai) atau <b>Bank</b> (rekening). Isi <b>Saldo Awal</b> tiap kas/rekening di sini; saldo = saldo awal + pembayaran santri + pemasukan − pengeluaran (lihat menu <b>Mutasi Kas &amp; Bank</b>). <b>Atur Saldo</b> dipakai untuk koreksi. Yang sudah dipakai tidak dapat dihapus, cukup dinonaktifkan.</p>
         <button type="button" class="btn btn-primary" id="ac-add"><?= icon('plus') ?>Tambah Kas / Rekening</button>
     </div>
     <section class="card card-flush" aria-label="Daftar rekening">
@@ -303,7 +303,7 @@ $links = [
                     <th>Tipe</th>
                     <th>Bank &amp; No. Rekening</th>
                     <th>Atas Nama</th>
-                    <th class="num">Pembayaran</th>
+                    <th class="num">Saldo Awal</th>
                     <th class="num">Saldo</th>
                     <th>Status</th>
                     <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
@@ -627,6 +627,17 @@ $links = [
                     <label class="label" for="acd-holder">Atas Nama / Penanggung Jawab</label>
                     <input class="input" id="acd-holder" name="account_holder" maxlength="100" placeholder="Opsional">
                     <span class="field-error" id="acd-err-account_holder"></span>
+                </div>
+                <div class="field" data-field="opening_balance">
+                    <label class="label" for="acd-opening">Saldo Awal</label>
+                    <div class="input-group"><span class="affix" aria-hidden="true">Rp</span><input class="input" id="acd-opening" name="opening_balance" data-money inputmode="numeric" placeholder="0"></div>
+                    <span class="hint">Saldo sebelum ada mutasi tercatat. Saldo = saldo awal + pembayaran + pemasukan − pengeluaran.</span>
+                    <span class="field-error" id="acd-err-opening_balance"></span>
+                </div>
+                <div class="field" data-field="opening_date">
+                    <label class="label" for="acd-opening-date">Tanggal Saldo Awal</label>
+                    <input class="input" type="date" id="acd-opening-date" name="opening_date">
+                    <span class="field-error" id="acd-err-opening_date"></span>
                 </div>
                 <div class="field span-2" data-field="is_active">
                     <label class="label" for="acd-status">Status</label>

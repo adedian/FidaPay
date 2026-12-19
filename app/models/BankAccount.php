@@ -8,7 +8,8 @@ use PDOException;
 
 /**
  * Master Kas & Rekening: daftar sumber dana (tipe kas atau bank) yang dipilih pada Pembayaran.
- * Hanya informasi pencatatan — tidak punya saldo dan tidak pernah membuat mutasi/Cashflow.
+ * Saldo = saldo awal + pembayaran santri (belum dibatalkan) + pemasukan − pengeluaran manual + penyesuaian saldo.
+ * Pemasukan/pengeluaran manual ada di menu Mutasi Kas & Bank (App\Models\Mutation).
  */
 final class BankAccount
 {
@@ -21,6 +22,26 @@ final class BankAccount
         } catch (PDOException) {
             return false;
         }
+    }
+
+    /** Migrasi 014 (saldo awal + mutasi manual) sudah dijalankan? Bila belum, saldo tetap dihitung seperti sebelumnya. */
+    private static function hasMutations(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            $has = Mutation::ready();
+        }
+        return $has;
+    }
+
+    /** Subquery saldo awal + mutasi manual (migrasi 014); 0 bila belum dimigrasi. */
+    private static function mutSql(): string
+    {
+        return self::hasMutations()
+            ? 'b.opening_balance AS opening_balance, b.opening_date AS opening_date,
+                    (SELECT COALESCE(SUM(CASE WHEN m.direction = \'in\' THEN m.amount ELSE -m.amount END), 0) FROM account_mutations m WHERE m.account_id = b.id AND m.voided_at IS NULL) AS mut_net,
+                    (SELECT COUNT(*) FROM account_mutations m WHERE m.account_id = b.id) AS mut_count'
+            : '0 AS opening_balance, NULL AS opening_date, 0 AS mut_net, 0 AS mut_count';
     }
 
     /** Subquery penyesuaian saldo; bila migrasi 012 belum dijalankan, nilainya 0 (aplikasi tetap jalan). */
@@ -78,7 +99,13 @@ final class BankAccount
         }
         $rec = (int) Database::fetchValue('SELECT COALESCE(SUM(total_amount), 0) FROM payment_receipts WHERE bank_account_id = ? AND voided_at IS NULL', [$id]);
         $adj = (int) Database::fetchValue('SELECT COALESCE(SUM(amount), 0) FROM account_adjustments WHERE account_id = ?', [$id]);
-        return $rec + $adj;
+        $open = 0;
+        $mut = 0;
+        if (self::hasMutations()) {
+            $open = (int) Database::fetchValue('SELECT opening_balance FROM bank_accounts WHERE id = ?', [$id]);
+            $mut = (int) Database::fetchValue("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) FROM account_mutations WHERE account_id = ? AND voided_at IS NULL", [$id]);
+        }
+        return $open + $rec + $adj + $mut;
     }
 
     /** Semua rekening + jumlah pembayaran aktif yang memakainya. @return array<int,array> */
@@ -88,7 +115,7 @@ final class BankAccount
             'SELECT b.*, (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS used,
                     (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever,
                     (SELECT COALESCE(SUM(r.total_amount), 0) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS rec_total,
-                    ' . self::adjSql() . '
+                    ' . self::adjSql() . ', ' . self::mutSql() . '
                FROM bank_accounts b ORDER BY b.is_active DESC, b.account_type = \'bank\', b.name'
         );
         return array_map([self::class, 'present'], $rows);
@@ -112,7 +139,7 @@ final class BankAccount
             'SELECT b.*, (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS used,
                     (SELECT COUNT(*) FROM payment_receipts r WHERE r.bank_account_id = b.id) AS used_ever,
                     (SELECT COALESCE(SUM(r.total_amount), 0) FROM payment_receipts r WHERE r.bank_account_id = b.id AND r.voided_at IS NULL) AS rec_total,
-                    ' . self::adjSql() . '
+                    ' . self::adjSql() . ', ' . self::mutSql() . '
                FROM bank_accounts b WHERE b.id = ?',
             [$id]
         );
@@ -125,7 +152,11 @@ final class BankAccount
             'INSERT INTO bank_accounts (name, account_type, bank_name, account_number, account_holder, is_active) VALUES (?, ?, ?, ?, ?, ?)',
             [$d['name'], $d['type'], $d['bank_name'], $d['account_number'], $d['account_holder'], $d['is_active'] ? 1 : 0]
         );
-        return Database::lastInsertId();
+        $id = Database::lastInsertId();
+        if (self::hasMutations() && array_key_exists('opening_balance', $d)) {
+            self::setOpening($id, (int) $d['opening_balance'], $d['opening_date'] ?? null);
+        }
+        return $id;
     }
 
     public static function update(int $id, array $d): void
@@ -134,6 +165,14 @@ final class BankAccount
             'UPDATE bank_accounts SET name = ?, account_type = ?, bank_name = ?, account_number = ?, account_holder = ?, is_active = ? WHERE id = ?',
             [$d['name'], $d['type'], $d['bank_name'], $d['account_number'], $d['account_holder'], $d['is_active'] ? 1 : 0, $id]
         );
+        if (self::hasMutations() && array_key_exists('opening_balance', $d)) {
+            self::setOpening($id, (int) $d['opening_balance'], $d['opening_date'] ?? null);
+        }
+    }
+
+    public static function setOpening(int $id, int $amount, ?string $date): void
+    {
+        Database::execute('UPDATE bank_accounts SET opening_balance = ?, opening_date = ? WHERE id = ?', [$amount, $date, $id]);
     }
 
     public static function delete(int $id): void
@@ -160,7 +199,10 @@ final class BankAccount
             'used'           => (int) $r['used'],
             'used_ever'      => (int) $r['used_ever'],
             'adj_count'      => (int) ($r['adj_count'] ?? 0),
-            'saldo'          => (int) ($r['rec_total'] ?? 0) + (int) ($r['adj_total'] ?? 0),
+            'opening'        => (int) ($r['opening_balance'] ?? 0),
+            'opening_date'   => $r['opening_date'] ?? null,
+            'mut_count'      => (int) ($r['mut_count'] ?? 0),
+            'saldo'          => (int) ($r['opening_balance'] ?? 0) + (int) ($r['rec_total'] ?? 0) + (int) ($r['adj_total'] ?? 0) + (int) ($r['mut_net'] ?? 0),
             // label di dropdown: nama + (bank no. rekening)
             'label'          => (string) $r['name'] . ($parts && ($r['account_type'] ?? 'bank') !== 'kas' ? ' — ' . implode(' ', $parts) : ''),
         ];

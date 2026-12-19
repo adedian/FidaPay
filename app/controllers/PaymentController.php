@@ -17,7 +17,7 @@ use App\Services\ReceiptService;
 
 /**
  * Modul Pembayaran: mencatat uang yang diterima dari santri untuk mengurangi sisa tagihan (menu Tagihan).
- * Rekening sumber hanya informasi pencatatan; tidak mengubah saldo rekening dan tidak mengirim apa pun ke Cashflow.
+ * Pembayaran menambah saldo kas/rekening sumber (lihat Mutasi Kas & Bank); tidak mengirim apa pun ke Cashflow.
  */
 final class PaymentController extends Controller
 {

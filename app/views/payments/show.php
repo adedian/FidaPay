@@ -37,7 +37,7 @@ $this->section('actions'); ?>
     </section>
     <div class="detail-side">
         <div class="stat stat--hero"><div class="stat-label"><?= icon('banknote') ?>Total Pembayaran</div><div class="stat-value" id="d-total"></div><div class="stat-note" id="d-total-note"></div></div>
-        <p class="hint">Rekening sumber hanya informasi pencatatan; saldo rekening dan Cashflow tidak terpengaruh.</p>
+        <p class="hint">Pembayaran ini menambah saldo kas/rekening sumber dan tampil di menu Mutasi Kas &amp; Bank.</p>
     </div>
 </div>
 

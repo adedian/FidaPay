@@ -22,6 +22,7 @@ return [
         ['label' => 'Pembayaran', 'icon' => 'receipt', 'id' => 'pembayaran', 'children' => [
             ['label' => 'Pembayaran', 'icon' => 'banknote',  'path' => '/pembayaran', 'perm' => 'payments.view', 'ready' => true],
             ['label' => 'Tagihan',    'icon' => 'file-text', 'path' => '/tagihan',    'perm' => 'payments.view', 'ready' => true],
+            ['label' => 'Mutasi Kas & Bank', 'icon' => 'arrow-left-right', 'path' => '/mutasi', 'perm' => 'payments.view', 'ready' => true],
         ]],
     ]],
     ['label' => 'Santri', 'items' => [

@@ -9,7 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="FidaPay">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="<?= e(asset('manifest.webmanifest')) ?>">
+<?php /* use-credentials: manifest ikut membawa cookie. Tanpa ini peramban mengambil manifest TANPA cookie, dan hosting gratis dengan pemeriksaan peramban (InfinityFree: cookie __test) membalas halaman tantangan, bukan JSON, sehingga tombol Pasang tidak muncul. */ ?>
+<link rel="manifest" href="<?= e(asset('manifest.webmanifest')) ?>" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
 <script src="<?= e(asset('js/pwa.js')) ?>" defer></script>
 <title><?= e($this->get('title') ? $this->get('title') . ' — ' . config('app.name') : config('app.name')) ?></title>

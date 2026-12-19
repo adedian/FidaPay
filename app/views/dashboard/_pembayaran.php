@@ -11,7 +11,7 @@ $years = range((int) date('Y') + 1, max(2020, (int) date('Y') - 6));
 
     <section class="pd-acc" aria-labelledby="pacc-title">
         <div class="card-head pd-acc-head">
-            <div><h2 id="pacc-title">Kas &amp; Rekening — Saldo</h2><div class="sub">Saldo = seluruh pembayaran yang diterima lewat kas atau rekening itu (yang dibatalkan tidak dihitung) ditambah penyesuaian saldo yang Anda atur</div></div>
+            <div><h2 id="pacc-title">Kas &amp; Rekening — Saldo</h2><div class="sub">Saldo = saldo awal + pembayaran santri (yang dibatalkan tidak dihitung) + pemasukan − pengeluaran + penyesuaian saldo. Rinciannya ada di menu Mutasi Kas &amp; Bank</div></div>
             <?php if (can('master.manage')): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('/master-data') . '#rekening') ?>">Kelola kas &amp; rekening<?= icon('chevron-right') ?></a><?php endif; ?>
         </div>
         <div class="pd-acc-grid">
