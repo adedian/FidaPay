@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="FidaPay">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="<?= e(asset('manifest.webmanifest')) ?>">
+<link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
+<script src="<?= e(asset('js/pwa.js')) ?>" defer></script>
 <title><?= e($this->get('title') ? $this->get('title') . ' — ' . config('app.name') : config('app.name')) ?></title>
 <?php if (session_status() === PHP_SESSION_ACTIVE): ?><meta name="csrf-token" content="<?= e(csrf_token()) ?>"><?php endif; ?>
 <meta name="base-url" content="<?= e(url('')) ?>">
@@ -18,7 +20,6 @@
 <?php $faviconV = \App\Services\SettingsService::logoVersion(); ?>
 <?php if ($faviconV !== null): /* ikon tab = logo lembaga yang diunggah di Pengaturan */ ?>
 <link rel="icon" type="image/png" href="<?= e(url('/brand/logo') . '?v=' . rawurlencode($faviconV)) ?>">
-<link rel="apple-touch-icon" href="<?= e(url('/brand/logo') . '?v=' . rawurlencode($faviconV)) ?>">
 <?php else: ?>
 <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/favicon.svg')) ?>">
 <?php endif; ?>

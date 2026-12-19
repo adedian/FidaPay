@@ -46,6 +46,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
     </nav>
     <form class="sheet-foot" method="post" action="<?= e(url('/logout')) ?>">
         <?= csrf_field() ?>
+        <button type="button" class="btn btn-primary btn-block sheet-install" data-pwa-install hidden><?= icon('download') ?>Pasang aplikasi</button>
         <button type="submit" class="btn btn-secondary btn-block sheet-logout"><?= icon('log-out') ?>Keluar</button>
     </form>
 </aside>
@@ -78,6 +79,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
             </button>
             <div class="dropdown-menu" data-dropdown-menu role="menu" hidden>
                 <div class="dropdown-head"><b><?= e($user['name']) ?></b><span><?= e($user['email'] ?? $user['username']) ?></span></div>
+                <button type="button" class="dropdown-item" role="menuitem" data-pwa-install hidden><?= icon('download') ?>Pasang aplikasi</button>
                 <form method="post" action="<?= e(url('/logout')) ?>">
                     <?= csrf_field() ?>
                     <button type="submit" class="dropdown-item is-danger" role="menuitem"><?= icon('log-out') ?>Keluar</button>

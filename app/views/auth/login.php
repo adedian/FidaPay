@@ -30,4 +30,5 @@ $this->set('intro', !$error && empty($expired) && !$ok);
     </div>
     <button type="submit" class="btn btn-primary btn-lg btn-block mt-6">Masuk</button>
 </form>
+<button type="button" class="btn btn-secondary btn-block" data-pwa-install hidden><?= icon('download') ?>Pasang aplikasi di perangkat ini</button>
 </div>
