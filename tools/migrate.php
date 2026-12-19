@@ -57,7 +57,7 @@ foreach ($files as $file) {
             exit(1);
         }
     }
-    Database::execute('INSERT INTO schema_migrations (version) VALUES (?)', [$version]);
+    Database::execute('INSERT IGNORE INTO schema_migrations (version) VALUES (?)', [$version]); // IGNORE: berkas migrasi sendiri sudah mencatat versinya
     $ran++;
 }
 echo $ran ? "Selesai: $ran migrasi dijalankan.\n" : "Database sudah mutakhir.\n";

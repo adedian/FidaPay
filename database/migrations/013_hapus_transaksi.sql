@@ -8,14 +8,13 @@
 --  tampil lagi di daftar/detail/cetak.
 -- ============================================================================
 
-SET @has_col := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'payment_receipts' AND COLUMN_NAME = 'deleted_at');
-SET @ddl := IF(@has_col = 0,
-  "ALTER TABLE `payment_receipts`
-     ADD COLUMN `deleted_at`    DATETIME NULL COMMENT 'terisi = transaksi dihapus (disembunyikan dari aplikasi)' AFTER `void_reason`,
-     ADD COLUMN `deleted_by`    INT UNSIGNED NULL AFTER `deleted_at`,
-     ADD COLUMN `delete_reason` VARCHAR(255) NULL AFTER `deleted_by`,
-     ADD KEY `idx_receipt_deleted` (`deleted_at`)",
-  'SELECT 1');
-PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+-- Catatan teknis: sengaja TIDAK memakai information_schema + PREPARE untuk memeriksa kolom. Pola itu membuat MariaDB 10.4
+-- (XAMPP) crash (segfault pada SELECT ... FROM information_schema.COLUMNS di dalam SET @var). Sebagai gantinya tiap kolom/indeks
+-- ditambahkan dengan ALTER biasa; bila sudah ada, server menjawab galat 1060/1061 dan pemberjalan migrasi
+-- (tools/migrate.php dan migrasi-013.php hosting) melewatinya, sehingga aman dijalankan ulang.
+ALTER TABLE `payment_receipts` ADD COLUMN `deleted_at`    DATETIME NULL COMMENT 'terisi = transaksi dihapus (disembunyikan dari aplikasi)' AFTER `void_reason`;
+ALTER TABLE `payment_receipts` ADD COLUMN `deleted_by`    INT UNSIGNED NULL AFTER `deleted_at`;
+ALTER TABLE `payment_receipts` ADD COLUMN `delete_reason` VARCHAR(255) NULL AFTER `deleted_by`;
+ALTER TABLE `payment_receipts` ADD KEY `idx_receipt_deleted` (`deleted_at`);
 
 INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('013_hapus_transaksi');
