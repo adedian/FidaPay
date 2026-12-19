@@ -163,6 +163,9 @@
 
 .section-title { margin-bottom: var(--space-3); }
 
+/* Elemen khusus ponsel/tablet (gayanya di mobile.css): disembunyikan di desktop */
+.tabbar, .sheet-head, .sheet-foot, .topbar-back, .topbar-title { display: none; }
+
 /* ---------- Responsif: tablet & ponsel ---------- */
 @media (max-width: 1023px) {
   .main { margin-left: 0; }

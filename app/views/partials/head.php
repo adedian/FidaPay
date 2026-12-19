@@ -1,9 +1,15 @@
 <?php /** Dipakai semua layout: meta, CSS, konfigurasi untuk JS. */ ?>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="<?= e(config('app.author')) ?>">
 <meta name="theme-color" content="#14532D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FidaPay">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="<?= e(asset('manifest.webmanifest')) ?>">
 <title><?= e($this->get('title') ? $this->get('title') . ' — ' . config('app.name') : config('app.name')) ?></title>
 <?php if (session_status() === PHP_SESSION_ACTIVE): ?><meta name="csrf-token" content="<?= e(csrf_token()) ?>"><?php endif; ?>
 <meta name="base-url" content="<?= e(url('')) ?>">
@@ -23,3 +29,4 @@
 <link rel="stylesheet" href="<?= e(asset('css/base.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/layout.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/components.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/mobile.css')) ?>" media="(max-width: 1023px)">

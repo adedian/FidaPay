@@ -88,20 +88,57 @@
 .bukti-sign .line { display: block; border-bottom: 1px solid #000; }
 .bukti-sign small { display: block; margin-top: 2px; font-size: 9pt; }
 
-/* ---------- Layar kecil: lembar bisa digulir menyamping ---------- */
+/* ---------- Layar kecil (ponsel/tablet): lembar diperkecil agar muat, bilah alat ringkas, tombol Cetak melayang ---------- */
+.print-spacer { flex: 1; }
+.print-zoom, .print-opt-toggle { display: none; }
+@media screen { .sheet { zoom: var(--fit, 1); } }   /* --fit diisi print.js (pas lebar layar); saat dicetak zoom dikembalikan ke 1 */
+
 @media (max-width: 860px) {
-  .print-toolbar { position: static; }
-  .print-toolbar-inner { flex-wrap: wrap; }
-  .print-summary { display: none; }
-  .print-area { padding-inline: 0; }
+  .print-body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); background: #DCE3DE; }
+
+  .print-toolbar { position: sticky; top: 0; padding-top: env(safe-area-inset-top, 0px); background: rgba(255, 255, 255, .97); }
+  .print-toolbar-inner { flex-wrap: nowrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .print-back { flex: none; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; }
+  .print-back-text, .print-summary { display: none; }
+  .print-toolbar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lg); color: var(--green-900); }
+  .print-spacer { display: block; }
+
+  .print-zoom { display: inline-flex; flex: none; padding: 3px; gap: 2px; background: var(--sage-100); border-radius: 12px; }
+  .print-zoom button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2); font: 600 var(--text-sm)/1 var(--font-ui); }
+  .print-zoom button[aria-pressed="true"] { background: var(--surface); color: var(--green-900); box-shadow: var(--shadow-sm); }
+  .print-opt-toggle { display: inline-flex; flex: none; min-height: 40px; padding: 0 12px; border-radius: 12px; }
+  .print-opt-toggle[aria-expanded="true"] { background: var(--sage-100); border-color: var(--sage-300); }
+
+  /* Tombol Cetak: bilah aksi tetap di bawah layar, mudah dijangkau ibu jari */
+  #btn-print {
+    position: fixed; z-index: 40; left: var(--space-4); right: var(--space-4); bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    min-height: 54px; border-radius: 16px; font-size: var(--text-lg); box-shadow: 0 16px 32px -12px rgba(14, 59, 32, .75);
+  }
+  #btn-print:active { transform: scale(.98); }
+
+  /* Opsi cetak: lipat/buka, dua kolom */
+  .print-options { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); max-width: none; padding: var(--space-3) var(--space-3) var(--space-4); border-top: 1px solid var(--line); background: var(--surface); }
+  .print-toolbar.opts-open .print-options { display: grid; }
+  .print-options label { min-width: 0; font-size: var(--text-sm); }
+  .print-options .input, .print-options .select { min-height: 44px; width: 100%; font-size: 16px; border-radius: 12px; }
+  .print-options .check { grid-column: 1 / -1; min-height: 44px; font-size: var(--text-base); }
+  .print-options .btn { grid-column: 1 / -1; min-height: 46px; }
+  .print-tip { display: none; } /* petunjuk dialog cetak desktop tidak relevan di ponsel */
+
+  .print-area { padding: var(--space-3) var(--space-3) var(--space-8); }
+  .sheet { margin: var(--space-3) auto; box-shadow: 0 6px 22px rgba(14, 40, 25, .22); }
+  .print-draft { margin: var(--space-3) var(--space-3) 0; max-width: none; font-size: var(--text-sm); }
+  .print-empty { margin: var(--space-4) var(--space-3); padding: var(--space-6); max-width: none; }
 }
+
+@media (max-width: 480px) { .print-toolbar-title { display: none; } .print-spacer { flex: 1; } }
 
 /* ---------- Saat dicetak ---------- */
 @media print {
   html, body { background: #fff !important; }
   .no-print, .print-toolbar, .print-draft, .print-empty { display: none !important; }
   .print-area { padding: 0; overflow: visible; }
-  .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; break-after: page; page-break-after: always; }
+  .sheet { zoom: 1 !important; width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .sheet:last-of-type { break-after: auto; page-break-after: auto; }
   .sheet-foot { position: static; margin-top: 4mm; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

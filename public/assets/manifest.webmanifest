@@ -1,0 +1,16 @@
+{
+  "name": "FidaPay",
+  "short_name": "FidaPay",
+  "description": "Sistem administrasi pembayaran sekolah",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "../dashboard",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F8F6",
+  "theme_color": "#14532D",
+  "icons": [
+    { "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

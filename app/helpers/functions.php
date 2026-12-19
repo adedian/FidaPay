@@ -136,6 +136,29 @@ function nav_groups(?string $path = null): array
 }
 
 /**
+ * Tab bar bawah (tampilan ponsel/tablet): pintasan ke halaman yang paling sering dibuka, sesuai izin pengguna.
+ * Tab "Menu" (membuka daftar menu lengkap) ditambahkan oleh layout.
+ * @return array<int, array{label:string, icon:string, path:string, active:bool}>
+ */
+function mobile_tabs(?string $path = null): array
+{
+    $current = $path ?? App\Core\Request::current()?->path() ?? '/';
+    $defs = [
+        ['Beranda',    'layout-dashboard', '/dashboard',  'dashboard.view'],
+        ['Pembayaran', 'banknote',         '/pembayaran', 'payments.view'],
+        ['Tagihan',    'file-text',        '/tagihan',    'payments.view'],
+        ['Santri',     'users',            '/santri',     'students.view'],
+    ];
+    $tabs = [];
+    foreach ($defs as [$label, $icon, $p, $perm]) {
+        if (Auth::can($perm) && nav_ready($p)) {
+            $tabs[] = ['label' => $label, 'icon' => $icon, 'path' => $p, 'active' => $current === $p || str_starts_with($current, $p . '/')];
+        }
+    }
+    return $tabs;
+}
+
+/**
  * Tujuan cadangan tombol "Kembali" (halaman induk yang logis). Tombol memakai riwayat browser bila pengunjung datang dari
  * halaman lain di aplikasi ini, jadi tujuan ini hanya dipakai saat halaman dibuka langsung. null = tanpa tombol (Dashboard).
  * @return array{url:string,label:string}|null

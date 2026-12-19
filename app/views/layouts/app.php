@@ -5,6 +5,9 @@ $groups  = nav_groups();
 $heading = $this->get('heading');
 $lead    = $this->get('lead');
 $school  = \App\Models\Setting::get('school_name', '');
+$back    = $this->get('back', back_target());   // null = halaman utama (Dashboard): topbar menampilkan merek, bukan tombol kembali
+$tabs    = mobile_tabs();                        // tab bar bawah (ponsel/tablet)
+$tabsOn  = array_filter(array_column($tabs, 'active'));
 
 $flash = [];
 foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'info' => 'success'] as $key => $type) {
@@ -18,10 +21,21 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
 <head>
     <?php $this->partial('partials/head'); ?>
 </head>
-<body data-feature-tabungan="<?= feature_enabled('tabungan') ? '1' : '0' ?>">
+<body class="app-shell<?= $back ? ' is-inner' : '' ?>" data-feature-tabungan="<?= feature_enabled('tabungan') ? '1' : '0' ?>">
 <a class="skip-link" href="#main">Lewati ke konten</a>
 
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+    <div class="sheet-head" data-sheet-head>
+        <span class="sheet-grab" aria-hidden="true"></span>
+        <div class="sheet-user">
+            <span class="avatar avatar-lg" aria-hidden="true"><?= e(initials((string) $user['name'])) ?></span>
+            <span class="sheet-user-meta">
+                <b class="truncate"><?= e($user['name']) ?></b>
+                <span class="truncate"><?= e(\App\Core\Auth::roleLabel()) ?><?= $school !== '' ? ' · ' . e($school) : '' ?></span>
+            </span>
+            <button type="button" class="btn btn-ghost btn-icon sheet-close" data-sidebar-toggle aria-label="Tutup menu"><?= icon('x', 'icon-lg') ?></button>
+        </div>
+    </div>
     <a class="brand" href="<?= e(url('/dashboard')) ?>">
         <?php $this->partial('partials/brand'); ?>
         <span class="brand-name">FidaPay<?php if ($school !== ''): ?><span class="brand-sub"><?= e($school) ?></span><?php endif; ?></span>
@@ -30,11 +44,19 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
     <nav class="sidebar-scroll" id="sidebar-nav">
         <?php $this->partial('partials/nav', ['groups' => $groups]); ?>
     </nav>
+    <form class="sheet-foot" method="post" action="<?= e(url('/logout')) ?>">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn btn-secondary btn-block sheet-logout"><?= icon('log-out') ?>Keluar</button>
+    </form>
 </aside>
 <div class="sidebar-overlay" data-sidebar-toggle></div>
 
 <div class="main">
     <header class="topbar">
+        <?php if ($back): ?>
+            <a class="topbar-back" href="<?= e(url($back['url'])) ?>" data-back aria-label="Kembali ke <?= e($back['label']) ?>"><?= icon('chevron-left', 'icon-lg') ?></a>
+            <span class="topbar-title" aria-hidden="true"><?= e((string) ($heading ?: $this->get('title', ''))) ?></span>
+        <?php endif; ?>
         <a class="topbar-brand" href="<?= e(url('/dashboard')) ?>" aria-label="FidaPay — ke Dashboard">
             <?php $this->partial('partials/brand'); ?><span class="topbar-brand-name">FidaPay</span>
         </a>
@@ -65,7 +87,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
     </header>
 
     <main class="content page" id="main" tabindex="-1">
-        <?php if ($back = $this->get('back', back_target())): ?>
+        <?php if ($back): ?>
             <a class="back-link" href="<?= e(url($back['url'])) ?>" data-back title="Kembali ke <?= e($back['label']) ?>"><?= icon('arrow-left') ?>Kembali</a>
         <?php endif; ?>
         <?php if ($heading): ?>
@@ -81,6 +103,17 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
     </main>
     <footer class="app-credit">FidaPay &middot; dibuat oleh <strong><?= e(config('app.author')) ?></strong></footer>
 </div>
+
+<nav class="tabbar" aria-label="Navigasi cepat">
+    <?php foreach ($tabs as $t): ?>
+        <a class="tbar-item<?= $t['active'] ? ' is-active' : '' ?>" href="<?= e(url($t['path'])) ?>"<?= $t['active'] ? ' aria-current="page"' : '' ?>>
+            <span class="tbar-ico"><?= icon($t['icon']) ?></span><span class="tbar-label"><?= e($t['label']) ?></span>
+        </a>
+    <?php endforeach; ?>
+    <button type="button" class="tbar-item tbar-menu<?= $tabsOn ? '' : ' is-active' ?>" data-sidebar-toggle aria-expanded="false" aria-controls="sidebar">
+        <span class="tbar-ico"><?= icon('menu') ?></span><span class="tbar-label">Menu</span>
+    </button>
+</nav>
 
 <div class="toast-region" id="toast-region" aria-live="polite"></div>
 
@@ -104,6 +137,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
 <script type="application/json" id="flash-data"><?= json_for_script($flash) ?></script>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 <script src="<?= e(asset('js/dropdown.js')) ?>" defer></script>
+<script src="<?= e(asset('js/mobile.js')) ?>" defer></script>
 <?= $this->yieldSection('scripts') ?>
 </body>
 </html>
