@@ -168,6 +168,9 @@
 @keyframes stat-flash { from { box-shadow: 0 0 0 3px var(--sage-300); } to { box-shadow: 0 0 0 0 transparent; } }
 .stat-value.is-masuk { color: var(--masuk); }
 .stat-value.is-keluar { color: var(--keluar); }
+/* Di kartu hero (latar hijau tua) warna merah/hijau standar kurang kontras → pakai versi terang */
+.stat--hero .stat-value.is-keluar { color: #FFB4A8; }
+.stat--hero .stat-value.is-masuk { color: #A7F3C5; }
 
 /* ---------- Tabel ---------- */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
