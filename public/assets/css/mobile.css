@@ -216,10 +216,10 @@ body.kbd-open .main { padding-bottom: 0; }
   .card-flush:has(.table-stack) .table-stack tfoot { margin-top: var(--space-3); }
 }
 @media (max-width: 1023px) {
-  .card-flush:has(.pay-list) { background: transparent; border: 0; box-shadow: none; border-radius: 0; }
-  .card-flush:has(.pay-list) > .table-wrap { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
-  .card-flush:has(.pay-list) .table-stack.pay-list tbody, .card-flush:has(.pay-list) .table-stack.pay-list tfoot { padding: 0; gap: var(--space-3); }
-  .card-flush:has(.pay-list) .table-stack.pay-list tfoot { margin-top: var(--space-3); }
+  .card-flush:has(.table-stack.pay-list) { background: transparent; border: 0; box-shadow: none; border-radius: 0; }
+  .card-flush:has(.table-stack.pay-list) > .table-wrap { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+  .card-flush:has(.table-stack.pay-list) .table-stack.pay-list tbody, .card-flush:has(.table-stack.pay-list) .table-stack.pay-list tfoot { padding: 0; gap: var(--space-3); }
+  .card-flush:has(.table-stack.pay-list) .table-stack.pay-list tfoot { margin-top: var(--space-3); }
 }
 @media (max-width: 1023px) {
   .card-flush:has(.table-stack) :is(.sort-bar, .bulk-bar, .pagination, .empty) {

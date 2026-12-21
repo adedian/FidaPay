@@ -44,6 +44,13 @@
     var items = [], active = -1, selected = null, ctrl = null, seq = 0;
 
     function open() { pop.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+    /* Ponsel/tablet: daftar yang terbuka tidak boleh terpotong menu bawah — gulir halaman secukupnya (kolom tetap terlihat di bawah bilah atas). */
+    function reveal() {
+      if (window.innerWidth > 1023 || pop.hidden) { return; }
+      var r = pop.getBoundingClientRect(), limit = window.innerHeight - 92;
+      var by = Math.min(r.bottom - limit, input.getBoundingClientRect().top - 84);
+      if (by > 8) { window.scrollBy({ top: by, behavior: 'smooth' }); }
+    }
     function close() { pop.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; }
     function setActive(i) {
       active = i;
@@ -70,6 +77,7 @@
         li.addEventListener('mousemove', function () { if (active !== i) { setActive(i); } });
       });
       setActive(result.length ? 0 : -1);
+      window.requestAnimationFrame(reveal);
     }
 
     function search(q) {

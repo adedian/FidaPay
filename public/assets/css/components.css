@@ -1379,3 +1379,7 @@ dialog.modal .field-error { min-height: 0; }
 /* Filter otomatis: tombol penerapan tidak perlu (data berubah langsung saat pilihan diganti) */
 form[data-autofilter] [data-apply] { display: none !important; }
 form[data-autofilter] .form-actions--inline:has(> [data-apply]:only-child) { display: none; }
+
+/* Daftar pilihan (combobox/dropdown) yang terbuka harus menutupi kartu di bawahnya. Kartu/form yang beranimasi (pay-rise, page-in)
+   membentuk "stacking context" sendiri sehingga kartu berikutnya menimpa daftar; angkat kartu yang sedang dipakai. */
+.card:focus-within, .card:has(.combo-pop), .toolbar:focus-within { position: relative; z-index: 6; }
