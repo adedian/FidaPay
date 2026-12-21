@@ -73,9 +73,9 @@ $this->endSection(); ?>
             <div class="field">
                 <label class="label" for="f-status">Status</label>
                 <select class="select" id="f-status">
+                    <option value="semua">Semua (termasuk dibatalkan)</option>
                     <option value="aktif">Berhasil (dihitung ke saldo)</option>
                     <option value="batal">Dibatalkan</option>
-                    <option value="semua">Semua</option>
                 </select>
             </div>
             <div class="chips" role="group" aria-label="Rentang tanggal cepat">

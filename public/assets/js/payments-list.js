@@ -26,7 +26,7 @@
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function today() { var p = TODAY.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
-  function filterCount() { return [state.code, state.category, state.status !== 'aktif' ? state.status : ''].filter(Boolean).length; }
+  function filterCount() { return [state.code, state.category, state.status !== 'semua' ? state.status : ''].filter(Boolean).length; }
   function syncControls() {
     ctl.q.value = state.q; ctl.code.value = state.code; ctl.account.value = state.account ? String(state.account) : ''; ctl.type.value = state.type; ctl.status.value = state.status;
     ctl.category.value = state.category; ctl.from.value = state.from; ctl.to.value = state.to;
@@ -34,7 +34,7 @@
   function filterParams() {
     var p = new URLSearchParams();
     ['q', 'code', 'type', 'category', 'from', 'to'].forEach(function (k) { if (state[k]) { p.set(k, state[k]); } });
-    if (state.status !== 'aktif') { p.set('status', state.status); }
+    if (state.status !== 'semua') { p.set('status', state.status); }
     if (state.account) { p.set('account', state.account); }
     if (state.student_id) { p.set('student_id', state.student_id); }
     return p;
@@ -129,7 +129,7 @@
     var sortBtn = $('#sort-date'); sortBtn.setAttribute('aria-label', 'Urutkan tanggal: ' + (state.order === 'asc' ? 'terlama dulu' : 'terbaru dulu'));
     $('span', sortBtn).textContent = 'Tanggal ' + (state.order === 'asc' ? '▲' : '▼');
     if (!has) {
-      var filtered = state.q || state.code || state.account || state.student_id || state.type || state.category || state.from || state.to || state.status !== 'aktif';
+      var filtered = state.q || state.code || state.account || state.student_id || state.type || state.category || state.from || state.to || state.status !== 'semua';
       $('#empty-title').textContent = filtered ? 'Tidak ada transaksi yang cocok' : 'Belum ada transaksi';
       $('#empty-text').textContent = filtered ? 'Coba ubah atau hapus sebagian filter.' : 'Isi saldo awal rekening di Master Data, lalu catat pembayaran santri atau pengeluaran di sini.';
     }
@@ -372,7 +372,7 @@
   var adv = $('#f-adv'); if (filterCount() > 0) { adv.open = true; }
   $('#sort-date').addEventListener('click', function () { state.order = state.order === 'asc' ? 'desc' : 'asc'; state.page = 1; load(); });
   $('#f-reset').addEventListener('click', function () {
-    state.q = ''; state.code = ''; state.account = 0; state.student_id = 0; state.type = ''; state.status = 'aktif'; state.category = ''; state.from = ''; state.to = ''; state.page = 1;
+    state.q = ''; state.code = ''; state.account = 0; state.student_id = 0; state.type = ''; state.status = 'semua'; state.category = ''; state.from = ''; state.to = ''; state.page = 1;
     syncControls(); load(); ctl.q.focus();
   });
   var bo = $('#btn-out');

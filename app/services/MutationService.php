@@ -51,7 +51,7 @@ final class MutationService
             'account'    => max(0, (int) ($q['account'] ?? 0)),
             'student_id' => max(0, (int) ($q['student_id'] ?? 0)),
             'type'       => array_key_exists($type, Mutation::TYPES) ? $type : '',
-            'status'     => in_array($status, ['batal', 'semua'], true) ? $status : 'aktif',
+            'status'     => in_array($status, ['aktif', 'batal'], true) ? $status : 'semua',
             'category'   => preg_match('/^(t|m):.{1,60}$/u', $cat) ? $cat : '',
             'from'       => $from,
             'to'         => $to,
@@ -65,7 +65,7 @@ final class MutationService
     /** Ada pembatas selain tanggal/kas? (ringkasan saldo akhir hanya bermakna tanpa pembatas). */
     private static function scoped(array $f): bool
     {
-        return $f['q'] !== '' || $f['code'] !== '' || $f['type'] !== '' || $f['category'] !== '' || $f['to'] !== '' || $f['student_id'] > 0 || $f['status'] !== 'aktif';
+        return $f['q'] !== '' || $f['code'] !== '' || $f['type'] !== '' || $f['category'] !== '' || $f['to'] !== '' || $f['student_id'] > 0 || $f['status'] !== 'semua';
     }
 
     /** Data halaman: baris + ringkasan sesuai filter + saldo per kas/rekening. */

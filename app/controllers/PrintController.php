@@ -132,7 +132,7 @@ final class PrintController extends Controller
         $user = Auth::user();
 
         $hidden = array_filter(['q' => $f['q'], 'code' => $f['code'], 'account' => $f['account'] ?: '', 'student_id' => $f['student_id'] ?: '', 'type' => $f['type'],
-            'status' => $f['status'] !== 'aktif' ? $f['status'] : '', 'category' => $f['category'], 'sel' => (string) $request->query('sel', '')], static fn ($v) => $v !== '');
+            'status' => $f['status'] !== 'semua' ? $f['status'] : '', 'category' => $f['category'], 'sel' => (string) $request->query('sel', '')], static fn ($v) => $v !== '');
         return $this->view('print/transaksi', [
             'f'         => $f,
             'rows'      => $rows,

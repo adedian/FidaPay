@@ -18,7 +18,7 @@ $period = $p['from'] !== '' || $p['to'] !== ''
     : 'Semua tanggal';
 $typeLabel = \App\Models\Mutation::TYPES[$f['type']] ?? '';
 $selected = !empty($f['sel']);
-$filtered = $selected || $f['q'] !== '' || $f['code'] !== '' || $f['type'] !== '' || $f['category'] !== '' || $f['student_id'] > 0 || $f['status'] !== 'aktif';
+$filtered = $selected || $f['q'] !== '' || $f['code'] !== '' || $f['type'] !== '' || $f['category'] !== '' || $f['student_id'] > 0 || $f['status'] !== 'semua';
 
 $this->partial('partials/print_toolbar', [
     'back' => $back, 'action' => $action, 'hidden' => $hidden, 'showDates' => true, 'showRows' => false, 'p' => $p,
@@ -35,7 +35,7 @@ $this->partial('partials/print_toolbar', [
             <dl class="bukti-ident">
                 <div><dt>Rekening</dt><dd>:</dd><dd class="v"><?= e($bankLabel !== '' ? $bankLabel : 'Semua kas & rekening') ?></dd></div>
                 <?php if ($typeLabel !== ''): ?><div><dt>Jenis Transaksi</dt><dd>:</dd><dd class="v"><?= e($typeLabel) ?></dd></div><?php endif; ?>
-                <?php if ($f['status'] !== 'aktif'): ?><div><dt>Status</dt><dd>:</dd><dd class="v"><?= $f['status'] === 'batal' ? 'Dibatalkan' : 'Semua (termasuk dibatalkan)' ?></dd></div><?php endif; ?>
+                <?php if ($f['status'] !== 'semua'): ?><div><dt>Status</dt><dd>:</dd><dd class="v"><?= $f['status'] === 'batal' ? 'Dibatalkan' : 'Berhasil (dihitung ke saldo)' ?></dd></div><?php endif; ?>
                 <?php if ($f['code'] !== ''): ?><div><dt>Nomor Bukti</dt><dd>:</dd><dd class="v"><?= e($f['code']) ?></dd></div><?php endif; ?>
                 <?php if ($selected): ?><div><dt>Cetak Detail</dt><dd>:</dd><dd class="v"><?= count($rows) ?> baris yang dipilih</dd></div><?php endif; ?>
                 <?php if ($f['q'] !== ''): ?><div><dt>Pencarian</dt><dd>:</dd><dd class="v"><?= e($f['q']) ?></dd></div><?php endif; ?>

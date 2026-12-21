@@ -69,7 +69,7 @@ final class PaymentController extends Controller
         ]);
     }
 
-    /** GET /pembayaran/tambah[?student_id=][&jenis=lain] */
+    /** GET /pembayaran/tambah[?student_id=] */
     public function create(Request $request): Response
     {
         $pre = null;
@@ -80,10 +80,7 @@ final class PaymentController extends Controller
         return $this->view('payments/form', ['initial' => [
             'rev'           => SyncState::revision(['payments', 'accounts']),
             'today'         => date('Y-m-d'),
-            'mode'          => $request->query('jenis') === 'lain' ? 'lain' : 'santri',
             'banks'         => BankAccount::active(),
-            'categories_in' => Mutation::categories('in'),
-            'ready'         => Mutation::ready(),
             'student'       => $pre,
             'preselect'     => (int) $request->query('item', 0),
             'category_meta' => PaymentCategory::meta(),
