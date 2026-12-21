@@ -8,32 +8,68 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Models\AuditLog;
 use App\Models\BankAccount;
+use App\Models\Mutation;
 use App\Models\PaymentCategory;
 use App\Models\Receipt;
 use App\Models\Student;
 use App\Models\SyncState;
+use App\Services\Export\PdfWriter;
+use App\Services\Export\XlsxWriter;
+use App\Services\MutationService;
 use App\Services\ReceiptService;
 
 /**
- * Modul Pembayaran: mencatat uang yang diterima dari santri untuk mengurangi sisa tagihan (menu Tagihan).
- * Pembayaran menambah saldo kas/rekening sumber (lihat Mutasi Kas & Bank); tidak mengirim apa pun ke Cashflow.
+ * Menu Pembayaran: satu daftar transaksi uang masuk & keluar per kas/rekening (konsep Mutasi Bank di Cashflow MRB).
+ *  - Tambah Pembayaran: pembayaran tagihan santri (BYR, mengurangi sisa tagihan) atau pemasukan lain (BM).
+ *  - Tambah Pengeluaran: uang keluar (BK), saldo tidak boleh minus.
+ * Saldo rekening = saldo awal + pembayaran/pemasukan − pengeluaran (± penyesuaian). Tidak ada menu Mutasi terpisah.
  */
 final class PaymentController extends Controller
 {
-    /** GET /pembayaran — riwayat pembayaran */
+    /** GET /pembayaran — daftar transaksi (uang masuk & keluar) */
     public function index(Request $request): Response
     {
-        return $this->view('payments/index', ['initial' => ReceiptService::listing($request->query()) + $this->flags() + [
-            'today'      => date('Y-m-d'),
-            'categories' => PaymentCategory::names(false),
-            'category_meta' => PaymentCategory::meta(),
-            'banks'      => BankAccount::options(),
-            'statuses'   => Receipt::STATUSES,
-        ]]);
+        if (!Mutation::ready()) {
+            throw new HttpException(503, 'Menu Pembayaran butuh migrasi database 014. Jalankan "php tools/migrate.php" (atau impor database/migrations/014_mutasi_kas_bank.sql), lalu muat ulang halaman.');
+        }
+        // sesi sengaja tidak ditutup: token CSRF di <head> dibutuhkan tombol Simpan/Batalkan
+        return $this->view('payments/index', ['initial' => MutationService::pageData($request->query())]);
     }
 
-    /** GET /pembayaran/tambah[?student_id=] */
+    /** GET /mutasi — alamat lama menu Mutasi; kini menjadi halaman Pembayaran (tetap membawa filter) */
+    public function legacyMutations(Request $request): Response
+    {
+        $qs = http_build_query(array_filter($request->query(), static fn ($v) => is_string($v) && $v !== ''));
+        return $this->redirect('/pembayaran' . ($qs !== '' ? '?' . $qs : ''));
+    }
+
+    /** GET /api/payments/export?format=xlsx|pdf (+ filter) */
+    public function export(Request $request): Response
+    {
+        Session::close();
+        $format = (string) $request->query('format', 'xlsx');
+        if (!in_array($format, ['xlsx', 'pdf'], true)) {
+            return $this->error('Format ekspor tidak dikenal.', 422);
+        }
+        $res = MutationService::table($request->query(), (string) Auth::user()['name']);
+        if ($res['rows'] > MutationService::EXPORT_MAX) {
+            return $this->error('Data terlalu banyak (' . number_format($res['rows'], 0, ',', '.') . ' baris). Persempit filter terlebih dahulu.', 422);
+        }
+        if ($format === 'pdf' && $res['rows'] > PdfWriter::MAX_ROWS) {
+            return $this->error('Data terlalu banyak untuk PDF. Persempit filter atau gunakan Excel.', 422);
+        }
+        $body = $format === 'pdf' ? PdfWriter::render($res['table'], config('app.name', 'FidaPay') . ' — dibuat oleh ' . config('app.author', '')) : XlsxWriter::render($res['table']);
+        AuditLog::record('Mengekspor laporan', 'Laporan', null, 'Daftar Transaksi Pembayaran (' . $format . ') — ' . $res['rows'] . ' baris');
+        return new Response($body, 200, [
+            'Content-Type'        => $format === 'pdf' ? PdfWriter::MIME : XlsxWriter::MIME,
+            'Content-Disposition' => 'attachment; filename="transaksi-pembayaran-' . date('Ymd-His') . '.' . $format . '"',
+            'Content-Length'      => (string) strlen($body),
+        ]);
+    }
+
+    /** GET /pembayaran/tambah[?student_id=][&jenis=lain] */
     public function create(Request $request): Response
     {
         $pre = null;
@@ -44,7 +80,10 @@ final class PaymentController extends Controller
         return $this->view('payments/form', ['initial' => [
             'rev'           => SyncState::revision(['payments', 'accounts']),
             'today'         => date('Y-m-d'),
+            'mode'          => $request->query('jenis') === 'lain' ? 'lain' : 'santri',
             'banks'         => BankAccount::active(),
+            'categories_in' => Mutation::categories('in'),
+            'ready'         => Mutation::ready(),
             'student'       => $pre,
             'preselect'     => (int) $request->query('item', 0),
             'category_meta' => PaymentCategory::meta(),
@@ -66,11 +105,11 @@ final class PaymentController extends Controller
         ]]);
     }
 
-    /** GET /api/payments/list */
+    /** GET /api/payments/list — daftar transaksi (uang masuk & keluar) sesuai filter */
     public function list(Request $request): Response
     {
         Session::close();
-        return $this->success(ReceiptService::listing($request->query()));
+        return $this->success(MutationService::listing($request->query()));
     }
 
     /** GET /api/payments/{id} */

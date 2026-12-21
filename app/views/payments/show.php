@@ -30,14 +30,14 @@ $this->section('actions'); ?>
                 <div><dt>Nama Santri</dt><dd id="d-student"></dd></div>
                 <div><dt>NIS</dt><dd id="d-nis"></dd></div>
                 <div><dt>Jenjang &amp; Kelas</dt><dd id="d-kelas"></dd></div>
-                <div><dt>Sumber Pembayaran</dt><dd id="d-bank"></dd></div>
+                <div><dt>Rekening Tujuan</dt><dd id="d-bank"></dd></div>
                 <div class="span-2"><dt>Keterangan</dt><dd id="d-notes"></dd></div>
             </dl>
         </div>
     </section>
     <div class="detail-side">
         <div class="stat stat--hero"><div class="stat-label"><?= icon('banknote') ?>Total Pembayaran</div><div class="stat-value" id="d-total"></div><div class="stat-note" id="d-total-note"></div></div>
-        <p class="hint">Pembayaran ini menambah saldo kas/rekening sumber dan tampil di menu Mutasi.</p>
+        <p class="hint">Pembayaran ini menambah saldo rekening tujuan dan tercatat satu kali pada daftar transaksi menu Pembayaran. Dibatalkan atau dihapus, saldo dan sisa tagihan ikut diperbarui.</p>
     </div>
 </div>
 

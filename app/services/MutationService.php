@@ -12,7 +12,8 @@ use App\Services\Export\TableExport;
 use PDOException;
 
 /**
- * Mutasi Kas & Bank: pemasukan / pengeluaran di luar pembayaran santri, dengan saldo awal per kas/rekening.
+ * Daftar transaksi menu Pembayaran + pencatatan Pemasukan Lain / Pengeluaran (voucher BM/BK), dengan saldo awal per kas/rekening.
+ * Pembayaran santri (BYR) dicatat oleh ReceiptService dan otomatis masuk daftar ini (tidak pernah dicatat dua kali).
  * Aturan: nominal bulat > 0; tanggal tidak di masa depan; saldo kas/rekening tidak boleh menjadi minus;
  * yang dibatalkan tidak dihapus (jejak audit) dan tidak dihitung ke saldo.
  */
@@ -29,8 +30,13 @@ final class MutationService
             $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $v);
             return $d && $d->format('Y-m-d') === $v ? $v : '';
         };
-        $dir = $s('dir');
-        $src = $s('src');
+        $type = $s('type');
+        $status = $s('status');
+        $from = $date($s('from'));
+        $to = $date($s('to'));
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
         // sel = baris terpilih untuk "Cetak Detail": "pay:12,mut:5,adj:3" (maks. 200); bila ada, hanya baris itu yang dipakai
         $sel = [];
         foreach (array_slice(explode(',', $s('sel')), 0, 200) as $tok) {
@@ -38,19 +44,28 @@ final class MutationService
                 $sel[$m[1]][(int) $m[2]] = (int) $m[2];
             }
         }
+        $cat = $s('category');
         return [
-            'q'        => mb_substr($s('q'), 0, 100),
-            'account'  => max(0, (int) ($q['account'] ?? 0)),
-            'dir'      => in_array($dir, ['in', 'out'], true) ? $dir : '',
-            'src'      => in_array($src, ['pay', 'mut', 'adj'], true) ? $src : '',
-            'category' => mb_substr($s('category'), 0, 60),
-            'from'     => $date($s('from')),
-            'to'       => $date($s('to')),
-            'sel'      => array_map('array_values', $sel),
-            'order'    => ($s('order') === 'asc') ? 'asc' : 'desc',
-            'page'     => max(1, (int) ($q['page'] ?? 1)),
-            'per_page' => in_array((int) ($q['per_page'] ?? 0), [10, 25, 50, 100], true) ? (int) $q['per_page'] : self::PER_PAGE,
+            'q'          => mb_substr($s('q'), 0, 100),
+            'code'       => mb_substr($s('code'), 0, 40),
+            'account'    => max(0, (int) ($q['account'] ?? 0)),
+            'student_id' => max(0, (int) ($q['student_id'] ?? 0)),
+            'type'       => array_key_exists($type, Mutation::TYPES) ? $type : '',
+            'status'     => in_array($status, ['batal', 'semua'], true) ? $status : 'aktif',
+            'category'   => preg_match('/^(t|m):.{1,60}$/u', $cat) ? $cat : '',
+            'from'       => $from,
+            'to'         => $to,
+            'sel'        => array_map('array_values', $sel),
+            'order'      => ($s('order') === 'asc') ? 'asc' : 'desc',
+            'page'       => max(1, (int) ($q['page'] ?? 1)),
+            'per_page'   => in_array((int) ($q['per_page'] ?? 0), [10, 25, 50, 100], true) ? (int) $q['per_page'] : self::PER_PAGE,
         ];
+    }
+
+    /** Ada pembatas selain tanggal/kas? (ringkasan saldo akhir hanya bermakna tanpa pembatas). */
+    private static function scoped(array $f): bool
+    {
+        return $f['q'] !== '' || $f['code'] !== '' || $f['type'] !== '' || $f['category'] !== '' || $f['to'] !== '' || $f['student_id'] > 0 || $f['status'] !== 'aktif';
     }
 
     /** Data halaman: baris + ringkasan sesuai filter + saldo per kas/rekening. */
@@ -70,7 +85,7 @@ final class MutationService
             'total'   => $res['total'],
             'pages'   => $pages,
             'summary' => ['opening' => $opening, 'in' => $res['sum_in'], 'out' => $res['sum_out'], 'closing' => $opening + $res['sum_in'] - $res['sum_out'],
-                          'scoped' => $f['q'] !== '' || $f['dir'] !== '' || $f['src'] !== '' || $f['category'] !== '' || $f['to'] !== ''],
+                          'scoped' => self::scoped($f)],
             'accounts' => self::accountCards(),
             'rev'      => SyncState::revision(['payments', 'accounts']),
         ];
@@ -98,6 +113,7 @@ final class MutationService
         $d['banks'] = BankAccount::options();
         $d['active_banks'] = array_map(static fn (array $b): array => ['id' => $b['id'], 'label' => $b['label'], 'type' => $b['type']], BankAccount::active());
         $d['categories'] = ['in' => Mutation::categories('in'), 'out' => Mutation::categories('out'), 'filter' => Mutation::filterCategories()];
+        $d['types'] = Mutation::TYPES;
         $d['can_create'] = can('payments.create');
         $d['can_edit'] = can('payments.edit');
         $d['can_void'] = can('payments.delete');
@@ -142,9 +158,9 @@ final class MutationService
         }
         $desc = $clean($in['description'] ?? '');
         if ($desc === '') {
-            $e['description'] = 'Keterangan wajib diisi.';
+            $e['description'] = 'Uraian wajib diisi.';
         } elseif (mb_strlen($desc) > 255) {
-            $e['description'] = 'Keterangan maksimal 255 karakter.';
+            $e['description'] = 'Uraian maksimal 255 karakter.';
         }
         $limits = ['category' => 60, 'party' => 120, 'ref_no' => 60, 'note' => 255];
         $opt = [];
@@ -189,7 +205,7 @@ final class MutationService
                 $id = Mutation::insert($d, (int) $actor['id']);
                 $acc = BankAccount::find($d['account_id']);
                 AuditLog::record(
-                    $d['direction'] === 'in' ? 'Mencatat pemasukan' : 'Mencatat pengeluaran', 'Mutasi Kas & Bank', (string) $id,
+                    $d['direction'] === 'in' ? 'Mencatat pemasukan lain' : 'Mencatat pengeluaran', 'Pembayaran', $d['code'],
                     $d['code'] . ' · ' . $acc['name'] . ' · ' . rupiah($d['amount']) . ' · ' . $d['description'], $actor
                 );
                 SyncState::bump('accounts', 'payments');
@@ -220,7 +236,7 @@ final class MutationService
                     throw new MutationRuleException([], true);
                 }
                 if ($old['voided_at'] !== null) {
-                    throw new MutationRuleException(['description' => 'Mutasi yang sudah dibatalkan tidak dapat diubah.']);
+                    throw new MutationRuleException(['description' => 'Transaksi yang sudah dibatalkan tidak dapat diubah.']);
                 }
                 // kunci kas/rekening lama dan baru (urut id) agar tidak buntu
                 foreach (array_unique([(int) $old['account_id'], $d['account_id']]) as $aid) {
@@ -232,7 +248,7 @@ final class MutationService
                         throw new MutationRuleException(['amount' => 'Perubahan ini membuat saldo kas/rekening menjadi minus.']);
                     }
                 }
-                AuditLog::record('Mengubah mutasi', 'Mutasi Kas & Bank', (string) $id,
+                AuditLog::record('Mengubah transaksi kas/bank', 'Pembayaran', (string) $old['voucher_code'],
                     $old['voucher_code'] . ': ' . rupiah((int) $old['amount']) . ' → ' . rupiah($d['amount']) . ' · ' . $d['description'], $actor);
                 SyncState::bump('accounts', 'payments');
             });
@@ -255,14 +271,14 @@ final class MutationService
                     throw new MutationRuleException([], true);
                 }
                 if ($m['voided_at'] !== null) {
-                    throw new MutationRuleException(['reason' => 'Mutasi ini sudah dibatalkan sebelumnya.']);
+                    throw new MutationRuleException(['reason' => 'Transaksi ini sudah dibatalkan sebelumnya.']);
                 }
                 BankAccount::balanceLocked((int) $m['account_id']);
                 Mutation::void($id, (int) $actor['id'], $reason);
                 if ((int) BankAccount::balanceLocked((int) $m['account_id']) < 0) {
                     throw new MutationRuleException(['reason' => 'Pembatalan ini membuat saldo menjadi minus (sebagian dana sudah dipakai).']);
                 }
-                AuditLog::record('Membatalkan mutasi', 'Mutasi Kas & Bank', (string) $id, $m['voucher_code'] . ' · ' . rupiah((int) $m['amount']) . ' — ' . $reason, $actor);
+                AuditLog::record('Membatalkan transaksi kas/bank', 'Pembayaran', (string) $m['voucher_code'], $m['voucher_code'] . ' · ' . rupiah((int) $m['amount']) . ' — ' . $reason, $actor);
                 SyncState::bump('accounts', 'payments');
             });
         } catch (MutationRuleException $e) {
@@ -280,32 +296,32 @@ final class MutationService
         $rows = [];
         $i = 0;
         foreach ($res['rows'] as $r) {
-            $rows[] = ['no' => ++$i, 'date' => $r['date'], 'code' => (string) ($r['code'] ?? '—'), 'account' => (string) $r['account_name'], 'category' => (string) ($r['category'] ?? ''),
-                       'description' => $r['description'] . ($r['party'] ? ' — ' . $r['party'] : ''), 'in' => $r['in'], 'out' => $r['out'], 'saldo' => (int) $r['running']];
+            $rows[] = ['no' => ++$i, 'date' => $r['date'], 'code' => (string) ($r['code'] ?? '—'), 'type' => $r['type_label'], 'account' => (string) $r['account_name'],
+                       'description' => $r['description'] . ($r['party'] ? ' — ' . $r['party'] : ''), 'in' => $r['in'], 'out' => $r['out'], 'saldo' => $r['running'] === null ? null : (int) $r['running']];
         }
         $opening = Mutation::openingFor($f['account'], $f['from']);
         $meta = [
-            'Saldo awal periode: ' . rupiah($opening) . ' · Masuk: ' . rupiah($res['sum_in']) . ' · Keluar: ' . rupiah($res['sum_out']) . ' · Saldo akhir: ' . rupiah($opening + $res['sum_in'] - $res['sum_out']),
+            'Saldo awal periode: ' . rupiah($opening) . ' · Pemasukan: ' . rupiah($res['sum_in']) . ' · Pengeluaran: ' . rupiah($res['sum_out']) . ' · Saldo akhir: ' . rupiah($opening + $res['sum_in'] - $res['sum_out']),
             'Diekspor: ' . tanggal_id(date('Y-m-d')) . ' ' . date('H:i') . ' oleh ' . $by,
         ];
         return [
             'rows'  => count($rows),
             'table' => new TableExport(
-                'Mutasi Kas & Bank', $meta,
+                'Daftar Transaksi Pembayaran', $meta,
                 [
                     ['key' => 'no', 'label' => 'No', 'type' => 'int', 'width' => 6],
                     ['key' => 'date', 'label' => 'Tanggal', 'type' => 'date', 'width' => 12],
-                    ['key' => 'code', 'label' => 'No. Bukti', 'type' => 'text', 'width' => 20],
-                    ['key' => 'account', 'label' => 'Kas / Rekening', 'type' => 'text', 'width' => 20],
-                    ['key' => 'category', 'label' => 'Kategori', 'type' => 'text', 'width' => 18],
-                    ['key' => 'description', 'label' => 'Keterangan', 'type' => 'text', 'width' => 36],
-                    ['key' => 'in', 'label' => 'Masuk (Rp)', 'type' => 'money', 'width' => 16],
-                    ['key' => 'out', 'label' => 'Keluar (Rp)', 'type' => 'money', 'width' => 16],
-                    ['key' => 'saldo', 'label' => 'Saldo Akhir (Rp)', 'type' => 'money', 'width' => 18],
+                    ['key' => 'code', 'label' => 'Nomor Bukti', 'type' => 'text', 'width' => 20],
+                    ['key' => 'type', 'label' => 'Jenis Transaksi', 'type' => 'text', 'width' => 18],
+                    ['key' => 'account', 'label' => 'Rekening', 'type' => 'text', 'width' => 18],
+                    ['key' => 'description', 'label' => 'Uraian', 'type' => 'text', 'width' => 36],
+                    ['key' => 'in', 'label' => 'Pemasukan (Rp)', 'type' => 'money', 'width' => 16],
+                    ['key' => 'out', 'label' => 'Pengeluaran (Rp)', 'type' => 'money', 'width' => 16],
+                    ['key' => 'saldo', 'label' => 'Saldo (Rp)', 'type' => 'money', 'width' => 16],
                 ],
                 $rows,
                 ['description' => 'TOTAL', 'in' => $res['sum_in'], 'out' => $res['sum_out']],
-                'Mutasi'
+                'Transaksi'
             ),
         ];
     }
@@ -315,6 +331,6 @@ final class MutationRuleException extends \RuntimeException
 {
     public function __construct(public array $errors, public bool $notFound = false)
     {
-        parent::__construct($notFound ? 'Tidak ditemukan.' : (string) (reset($errors) ?: 'Aturan mutasi dilanggar.'));
+        parent::__construct($notFound ? 'Tidak ditemukan.' : (string) (reset($errors) ?: 'Aturan transaksi dilanggar.'));
     }
 }

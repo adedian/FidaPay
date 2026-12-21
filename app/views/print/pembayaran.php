@@ -1,17 +1,26 @@
 <?php
 /**
- * Bukti Pembayaran — satu transaksi pembayaran: identitas, rekening sumber (informasi), rincian tagihan yang dibayar, tanda tangan.
+ * Bukti Pembayaran — satu transaksi pembayaran santri: informasi pembayaran (nomor, tanggal DIBAYAR, rekening),
+ * identitas santri, Detail Pembayaran (tagihan apa saja yang dibayar & nominal yang benar-benar dibayarkan), tanda tangan.
+ * Semua data dibaca dari transaksi yang tersimpan di database (Receipt::find).
  * @var array  $receipt hasil Receipt::find()
  * @var bool   $meta    sertakan waktu cetak
  * @var string $by      nama pencetak
  */
-use App\Services\PrintService as P;
-
 $this->set('title', 'Bukti Pembayaran — ' . $receipt['code']);
 if (!empty($_GET['autoprint'])) { $this->set('autoprint', true); }
 
 $school = (string) \App\Models\Setting::get('school_name', '');
 $void = $receipt['status'] === 'batal';
+
+// Bayar melalui: kas (tunai) atau rekening bank beserta nomornya
+$bank = $receipt['bank'];
+$via = '—';
+if ($bank !== null) {
+    $via = $bank['type'] === 'kas'
+        ? $bank['name'] . ' (Kas / tunai)'
+        : $bank['name'] . implode('', array_map(static fn ($x) => ' — ' . $x, array_filter([(string) $bank['bank'], (string) $bank['number']]))) . ($bank['holder'] ? ' a.n. ' . $bank['holder'] : '');
+}
 
 $this->partial('partials/print_toolbar', [
     'back' => $back, 'action' => $action, 'hidden' => [], 'showDates' => false, 'showRows' => false,
@@ -26,22 +35,26 @@ $this->partial('partials/print_toolbar', [
             <h1 class="lap-title">BUKTI PEMBAYARAN</h1>
             <p class="lap-sub">No. <b><?= e($receipt['code']) ?></b></p>
 
+            <h2 class="lap-h2">Informasi Pembayaran</h2>
             <dl class="bukti-ident">
-                <div><dt>Tanggal</dt><dd>:</dd><dd class="v"><?= e(tanggal_id($receipt['date'])) ?></dd></div>
+                <div><dt>No. Pembayaran</dt><dd>:</dd><dd class="v"><?= e($receipt['code']) ?></dd></div>
+                <div><dt>Dibayar</dt><dd>:</dd><dd class="v"><?= e(tanggal_dmy($receipt['date'])) ?></dd></div>
+                <div><dt>Bayar Melalui</dt><dd>:</dd><dd class="v"><?= e($via) ?></dd></div>
                 <div><dt>Nama Santri</dt><dd>:</dd><dd class="v"><?= e($receipt['student']['name']) ?></dd></div>
                 <div><dt>NIS / ID</dt><dd>:</dd><dd class="v"><?= e($receipt['student']['nis'] ?: $receipt['student']['code']) ?></dd></div>
-                <div><dt>Jenjang / Kelas</dt><dd>:</dd><dd class="v"><?= e($receipt['jenjang'] . ' ' . $receipt['kelas']) ?></dd></div>
+                <div><dt>Jenjang / Kelas</dt><dd>:</dd><dd class="v"><?= e(str_starts_with(mb_strtolower((string) $receipt['kelas']), mb_strtolower((string) $receipt['jenjang'])) ? $receipt['kelas'] : trim($receipt['jenjang'] . ' ' . $receipt['kelas'])) ?></dd></div>
                 <?php if (!empty($receipt['notes'])): ?><div><dt>Keterangan</dt><dd>:</dd><dd class="v"><?= e($receipt['notes']) ?></dd></div><?php endif; ?>
             </dl>
 
-            <h2 class="lap-h2">Rincian Pembayaran</h2>
+            <h2 class="lap-h2">Detail Pembayaran</h2>
             <?php
-            // Enam kolom: No | Tanggal | No Pembayaran | Bayar Melalui | Uraian | Nominal. Setiap detail tagihan = satu baris tersendiri.
-            $via   = $receipt['bank']['name'] ?? null;
+            // Satu tagihan yang dibayar = satu baris. Nominal = yang dibayarkan pada transaksi ini; bila sebagian, sisa tagihan dicatat di bawah uraian.
             $lines = array_map(static fn (array $d): array => [
-                'date' => $receipt['date'], 'code' => $receipt['code'], 'bank' => $via, 'uraian' => $d['uraian'], 'amount' => $d['amount'],
+                'uraian' => $d['uraian'],
+                'amount' => $d['amount'],
+                'note'   => (!$void && $d['sisa_after'] !== null && $d['sisa_after'] > 0) ? 'Dibayar sebagian — sisa tagihan ' . rupiah($d['sisa_after']) : null,
             ], $receipt['details']);
-            $this->partial('print/_pay_table', ['lines' => $lines, 'total' => $void ? 0 : $receipt['total'], 'totalLabel' => 'Total Pembayaran']);
+            $this->partial('print/_pay_detail', ['lines' => $lines, 'total' => $void ? 0 : $receipt['total'], 'totalLabel' => 'Total Dibayar']);
             ?>
 
             <p class="bukti-state <?= $void ? 'is-belum' : 'is-lunas' ?>">

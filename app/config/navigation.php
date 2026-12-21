@@ -18,11 +18,10 @@ return [
             ['label' => 'Riwayat Tabungan', 'icon' => 'history',        'path' => '/tabungan',        'perm' => 'savings.view',   'ready' => true],
             ['label' => 'Tabungan Alumni',  'icon' => 'graduation-cap', 'path' => '/tabungan/alumni', 'perm' => 'alumni.view',    'ready' => true],
         ]],
-        // Tagihan = kewajiban yang dibuat; Pembayaran = uang yang diterima untuk mengurangi sisa tagihan
+        // Tagihan = kewajiban yang dibuat; Pembayaran = daftar transaksi uang masuk (pembayaran) & keluar (pengeluaran) per kas/rekening
         ['label' => 'Pembayaran', 'icon' => 'receipt', 'id' => 'pembayaran', 'children' => [
             ['label' => 'Pembayaran', 'icon' => 'banknote',  'path' => '/pembayaran', 'perm' => 'payments.view', 'ready' => true],
             ['label' => 'Tagihan',    'icon' => 'file-text', 'path' => '/tagihan',    'perm' => 'payments.view', 'ready' => true],
-            ['label' => 'Mutasi', 'icon' => 'arrow-left-right', 'path' => '/mutasi', 'perm' => 'payments.view', 'ready' => true],
         ]],
     ]],
     ['label' => 'Santri', 'items' => [

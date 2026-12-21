@@ -159,6 +159,9 @@
 .mut-table .ctr { text-align: center; } .mut-table .nowrap { white-space: nowrap; } .mut-table small { display: block; color: #444; font-size: 8pt; }
 .mut-table tfoot { display: table-row-group; } .mut-table tr.row-open td { background: #F5F5F5; font-weight: 700; }
 .pay-table tfoot { display: table-row-group; } /* total hanya di akhir laporan, tidak berulang tiap halaman */
+/* Detail Pembayaran pada Bukti Pembayaran / Bukti Kas: No | Uraian Pembayaran | Nominal */
+.pay-detail col.c-no { width: 8%; } .pay-detail col.c-ura { width: 62%; } .pay-detail col.c-nom { width: 30%; }
+.pay-detail small.pay-note { display: block; margin-top: 1px; color: #444; font-size: 8.5pt; }
 
 /* Rekap Tarif Transaksi (A4 lanskap) & Rekap Tagihan Santri */
 @page wide { size: A4 landscape; margin: 12mm; }

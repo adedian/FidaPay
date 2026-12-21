@@ -26,10 +26,11 @@ final class ReceiptRuleException extends RuntimeException
 
 /**
  * Aturan bisnis PEMBAYARAN: mencatat uang yang benar-benar diterima dari santri untuk mengurangi sisa tagihan.
- * Satu transaksi = satu santri + satu rekening sumber + beberapa detail (tagihan yang dibayar & nominalnya).
- * Rekening sumber hanya informasi pencatatan: tidak ada saldo, mutasi, atau kiriman ke Cashflow.
- * Keamanan data: transaksi DB, penguncian baris tagihan (urut id), token anti klik-ganda, dan pembatalan yang
- * menjaga riwayat (detail ditandai batal, bukan dihapus).
+ * Satu transaksi = satu santri + satu rekening tujuan + beberapa detail (tagihan yang dibayar & nominalnya).
+ * Pembayaran yang tersimpan otomatis menjadi uang masuk (menambah saldo rekening tujuan) pada daftar transaksi menu Pembayaran;
+ * saldo selalu dihitung dari transaksi aktif, jadi satu pembayaran tidak pernah mengubah saldo dua kali dan tidak ada pemasukan ganda.
+ * Keamanan data: transaksi DB, penguncian baris tagihan (urut id) lalu rekening, token anti klik-ganda, dan pembatalan yang
+ * menjaga riwayat (detail ditandai batal, bukan dihapus) serta tidak membiarkan saldo rekening menjadi minus.
  */
 final class ReceiptService
 {
@@ -61,7 +62,7 @@ final class ReceiptService
 
                 $bank = $d['bank_id'] > 0 ? BankAccount::find($d['bank_id']) : null;
                 if ($bank === null || !$bank['is_active']) {
-                    $msg = $bank === null ? 'Rekening sumber tidak ditemukan.' : 'Rekening sumber "' . $bank['name'] . '" sudah dinonaktifkan.';
+                    $msg = $bank === null ? 'Rekening tujuan tidak ditemukan.' : 'Rekening tujuan "' . $bank['name'] . '" sudah dinonaktifkan.';
                     throw new ReceiptRuleException(['bank_account_id' => $msg], $msg);
                 }
                 $student = Student::find($d['student_id']);
@@ -114,7 +115,7 @@ final class ReceiptService
                     Receipt::insertDetail($rid, $line['item_id'], $d['date'], $line['amount'], $actor['id']);
                 }
 
-                SyncState::bump('payments');
+                SyncState::bump('payments', 'accounts');
                 AuditLog::record(
                     'Mencatat pembayaran', 'Pembayaran', $code,
                     $student['name'] . ' — ' . rupiah($total) . ' via ' . $bank['name'] . ' (' . tanggal_id($d['date'], true) . '): ' . implode('; ', $parts),
@@ -163,8 +164,10 @@ final class ReceiptService
                     $msg = 'Transaksi ini sudah dibatalkan sebelumnya.';
                     throw new ReceiptRuleException(['reason' => $msg], $msg);
                 }
+                self::lockAccount($r);
                 Receipt::void($id, $actor['id'], $reason);
-                SyncState::bump('payments');
+                self::assertBalanceNotNegative($r, 'dibatalkan');
+                SyncState::bump('payments', 'accounts');
                 $name = (string) Database::fetchValue('SELECT name FROM students WHERE id = ?', [$r['student_id']]);
                 AuditLog::record(
                     'Membatalkan pembayaran', 'Pembayaran', $r['receipt_code'],
@@ -208,8 +211,10 @@ final class ReceiptService
                     throw new ReceiptRuleException([], 'Transaksi sudah dihapus sebelumnya.', true);
                 }
                 $before = Receipt::find($id); // rincian untuk jejak audit (dibaca setelah terkunci)
+                self::lockAccount($r);
                 Receipt::softDelete($id, $actor['id'], $reason);
-                SyncState::bump('payments');
+                self::assertBalanceNotNegative($r, 'dihapus');
+                SyncState::bump('payments', 'accounts');
 
                 $parts = [];
                 foreach (($before['details'] ?? []) as $d) {
@@ -230,6 +235,32 @@ final class ReceiptService
             return $e->notFound ? ['ok' => false, 'notfound' => true] : ['ok' => false, 'errors' => $e->errors, 'message' => $e->getMessage()];
         }
         return ['ok' => true, 'deleted' => $info];
+    }
+
+    /** Kunci baris rekening tujuan (setelah baris transaksi) agar pembatalan & pengeluaran yang bersamaan tidak saling melewati pemeriksaan saldo. */
+    private static function lockAccount(array $receipt): void
+    {
+        if ($receipt['bank_account_id'] !== null) {
+            BankAccount::balanceLocked((int) $receipt['bank_account_id']);
+        }
+    }
+
+    /** Pembatalan/penghapusan mengurangi saldo rekening tujuan; tolak (rollback) bila dana itu sudah terpakai sehingga saldo menjadi minus. */
+    private static function assertBalanceNotNegative(array $receipt, string $verb): void
+    {
+        if ($receipt['bank_account_id'] === null) {
+            return;   // transaksi lama tanpa rekening
+        }
+        if ($verb === 'dihapus' && $receipt['voided_at'] !== null) {
+            return;   // sudah dibatalkan: saldo memang sudah tidak menghitungnya
+        }
+        $after = BankAccount::balanceLocked((int) $receipt['bank_account_id']);
+        if ($after !== null && $after < 0) {
+            $acc = BankAccount::find((int) $receipt['bank_account_id']);
+            $msg = 'Transaksi tidak dapat ' . $verb . ': saldo ' . ($acc['name'] ?? 'rekening') . ' akan menjadi minus (' . rupiah($after)
+                 . ') karena sebagian dananya sudah dipakai. Batalkan pengeluaran terkait atau tambah saldo terlebih dahulu.';
+            throw new ReceiptRuleException(['reason' => $msg], $msg);
+        }
     }
 
     /* ---------- Baca ---------- */
@@ -316,7 +347,7 @@ final class ReceiptService
 
         $bank = $in['bank_account_id'] ?? null;
         if (!is_numeric($bank) || (int) $bank < 1) {
-            $e['bank_account_id'] = 'Rekening sumber wajib dipilih.';
+            $e['bank_account_id'] = 'Rekening tujuan wajib dipilih.';
         } else {
             $d['bank_id'] = (int) $bank;
         }

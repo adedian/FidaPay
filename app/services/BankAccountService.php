@@ -9,7 +9,7 @@ use App\Models\BankAccount;
 use App\Models\SyncState;
 use PDOException;
 
-/** Master Kas & Rekening (Super Admin): sumber dana, saldo awal, dan Atur Saldo. Mutasi masuk/keluar ada di MutationService. */
+/** Master Kas & Rekening (Super Admin): sumber dana, saldo awal, dan Atur Saldo. Pemasukan lain/pengeluaran ada di MutationService (menu Pembayaran). */
 final class BankAccountService
 {
     public static function snapshot(): array

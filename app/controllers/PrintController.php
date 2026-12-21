@@ -22,7 +22,7 @@ use App\Services\ReportService;
 /** Pratinjau & cetak. Dokumen dicetak oleh browser (window.print) memakai CSS @media print khusus. */
 final class PrintController extends Controller
 {
-    /** Batas baris pratinjau cetak mutasi (sisanya dipotong; persempit filter). */
+    /** Batas baris pratinjau cetak daftar transaksi (sisanya dipotong; persempit filter). */
     private const MUTATION_LIMIT = 600;
 
     /** GET /print/rekap/{id} — Rekap Tabungan per Nama (satu santri) */
@@ -117,8 +117,8 @@ final class PrintController extends Controller
     }
 
     /**
-     * GET /print/mutasi — pratinjau cetak Mutasi Kas & Bank (urut lama → baru, dengan saldo berjalan).
-     * Mengikuti filter halaman Mutasi (kas/rekening, jenis, sumber, kategori, tanggal, pencarian).
+     * GET /print/transaksi — pratinjau cetak Daftar Transaksi Pembayaran (urut lama → baru, dengan saldo berjalan).
+     * Mengikuti filter halaman Pembayaran (rekening, jenis transaksi, kategori, tanggal, nomor bukti, pencarian) atau baris yang dipilih.
      */
     public function mutations(Request $request): Response
     {
@@ -131,9 +131,9 @@ final class PrintController extends Controller
         $bank = $f['account'] > 0 ? BankAccount::find($f['account']) : null;
         $user = Auth::user();
 
-        $hidden = array_filter(['q' => $f['q'], 'account' => $f['account'] ?: '', 'dir' => $f['dir'], 'src' => $f['src'], 'category' => $f['category'],
-            'sel' => (string) $request->query('sel', '')], static fn ($v) => $v !== '');
-        return $this->view('print/mutasi', [
+        $hidden = array_filter(['q' => $f['q'], 'code' => $f['code'], 'account' => $f['account'] ?: '', 'student_id' => $f['student_id'] ?: '', 'type' => $f['type'],
+            'status' => $f['status'] !== 'aktif' ? $f['status'] : '', 'category' => $f['category'], 'sel' => (string) $request->query('sel', '')], static fn ($v) => $v !== '');
+        return $this->view('print/transaksi', [
             'f'         => $f,
             'rows'      => $rows,
             'over'      => $over,
@@ -141,10 +141,29 @@ final class PrintController extends Controller
             'bankLabel' => $bank['name'] ?? '',
             'p'         => ['from' => $f['from'], 'to' => $f['to'], 'rows' => 0, 'meta' => !empty($request->query('meta'))],
             'by'        => (string) $user['name'],
-            'back'      => ['/mutasi', 'Mutasi'],
-            'action'    => url('/print/mutasi'),
+            'back'      => ['/pembayaran', 'Pembayaran'],
+            'action'    => url('/print/transaksi'),
             'hidden'    => $hidden,
-            'logRef'    => 'mutasi',
+            'logRef'    => 'transaksi',
+        ], 'layouts/print');
+    }
+
+    /** GET /print/bukti-kas/{id} — Bukti Pemasukan (BM) / Bukti Pengeluaran (BK): satu transaksi kas/bank dari menu Pembayaran. */
+    public function voucher(Request $request, int $id): Response
+    {
+        $m = \App\Models\Mutation::find($id);
+        if ($m === null) {
+            throw new HttpException(404);
+        }
+        $user = Auth::user();
+        return $this->view('print/bukti_kas', [
+            'm'      => $m,
+            'account' => BankAccount::find((int) $m['account_id']),
+            'meta'   => !empty($request->query('meta')),
+            'by'     => (string) $user['name'],
+            'back'   => ['/pembayaran', 'Pembayaran'],
+            'action' => url('/print/bukti-kas/' . $id),
+            'logRef' => 'bukti-kas:' . $id,
         ], 'layouts/print');
     }
 
@@ -232,12 +251,20 @@ final class PrintController extends Controller
             AuditLog::record('Mencetak', 'Cetak', null, 'Laporan Pembayaran oleh ' . $user['name']);
             return $this->success(null, 'Tercatat');
         }
-        if ($ref === 'mutasi') {
+        if ($ref === 'transaksi') {
             if (!can('payments.view')) {
                 return $this->error('Anda tidak memiliki akses.', 403);
             }
-            AuditLog::record('Mencetak', 'Cetak', null, 'Mutasi Kas & Bank oleh ' . $user['name']);
+            AuditLog::record('Mencetak', 'Cetak', null, 'Daftar Transaksi Pembayaran oleh ' . $user['name']);
             return $this->success(null, 'Tercatat');
+        }
+        if (preg_match('/^bukti-kas:(\d+)$/', $ref, $m)) {
+            $v = can('payments.view') ? \App\Models\Mutation::find((int) $m[1]) : null;
+            if ($v !== null) {
+                AuditLog::record('Mencetak', 'Cetak', $v['code'], ($v['direction'] === 'in' ? 'Bukti Pemasukan' : 'Bukti Pengeluaran') . ' — ' . rupiah($v['amount']) . ' oleh ' . $user['name']);
+                return $this->success(null, 'Tercatat');
+            }
+            return $this->error('Referensi cetak tidak dikenal.', 422);
         }
         if ($ref === 'rekap-tarif' || $ref === 'rekap-tagihan' || preg_match('/^rekap-tagihan:(\d+)$/', $ref, $m)) {
             if (!can('payments.view')) {

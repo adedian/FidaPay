@@ -1,15 +1,25 @@
 <?php
 /**
- * Form Pembayaran: rekening sumber -> santri -> pilih tagihan -> detail pembayaran -> ringkasan -> simpan.
- * @var array $initial {rev, today, banks, student, preselect, category_meta, can_master}
+ * Tambah Pembayaran (uang masuk). Dua jenis:
+ *  - Pembayaran Tagihan Santri: rekening tujuan -> santri -> pilih tagihan -> detail pembayaran -> ringkasan -> simpan (nomor BYR).
+ *  - Pemasukan Lain: uang masuk bukan dari tagihan santri (donasi, dll.; nomor BM).
+ * Keduanya menambah saldo rekening tujuan dan tampil di daftar Pembayaran.
+ * @var array $initial {rev, today, mode, banks, categories_in, ready, student, preselect, category_meta, can_master}
  */
 $this->set('title', 'Tambah Pembayaran');
 $this->set('heading', 'Tambah Pembayaran');
-$this->set('lead', 'Catat uang yang diterima dari santri untuk satu atau beberapa tagihan sekaligus. Sisa tagihan terhitung otomatis.');
+$this->set('lead', 'Catat uang masuk: pembayaran tagihan santri (sisa tagihan terhitung otomatis) atau pemasukan lain. Saldo rekening tujuan bertambah sebesar nominal yang diterima.');
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
 <?php $this->endSection(); ?>
+
+<div class="mb-4" id="mode-switch">
+    <div class="segmented" role="group" aria-label="Jenis pembayaran">
+        <button type="button" id="mode-santri" data-mode="santri" aria-pressed="true"><?= icon('receipt') ?> Pembayaran Tagihan Santri</button>
+        <button type="button" id="mode-lain" data-mode="lain" aria-pressed="false"><?= icon('banknote') ?> Pemasukan Lain</button>
+    </div>
+</div>
 
 <form id="pay-form" novalidate autocomplete="off">
     <div class="alert alert-danger mb-4" id="form-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
@@ -18,7 +28,7 @@ $this->section('topbar'); ?>
     <section class="card mb-4">
         <div class="card-body">
             <div class="form-section form-section--stack">
-                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">1</span><div><h3>Sumber Pembayaran</h3><p>Pilih diterima lewat <b>Kas</b> (tunai) atau <b>Rekening</b> bank. Hanya informasi pencatatan; tidak ada mutasi bank dan Cashflow tidak berubah.</p></div></div>
+                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">1</span><div><h3>Rekening Tujuan</h3><p>Pilih uang diterima lewat <b>Kas</b> (tunai) atau <b>Rekening</b> bank. Saldo rekening tujuan bertambah sebesar nominal yang dibayarkan.</p></div></div>
                 <div class="form-grid-3">
                     <div class="field" data-field="source_type">
                         <label class="label" for="f-type">Diterima Melalui <span class="req" aria-hidden="true">*</span></label>
@@ -124,15 +134,19 @@ $this->section('topbar'); ?>
     <section class="card" id="fin-card" hidden>
         <div class="card-body">
             <div class="form-section form-section--stack">
-                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">5</span><div><h3>Tanggal &amp; Keterangan</h3><p>Tanggal uang diterima dan catatan opsional.</p></div></div>
+                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true">5</span><div><h3>Tanggal &amp; Keterangan</h3><p>Tanggal uang diterima (tercetak sebagai <b>Dibayar</b> pada bukti pembayaran) dan catatan opsional.</p></div></div>
                 <div class="form-grid-3">
+                    <div class="field">
+                        <label class="label" for="f-code">Nomor Bukti</label>
+                        <input class="input" id="f-code" value="Otomatis saat disimpan" readonly tabindex="-1">
+                    </div>
                     <div class="field" data-field="payment_date">
                         <label class="label" for="f-date">Tanggal Pembayaran <span class="req" aria-hidden="true">*</span></label>
                         <input class="input" type="date" id="f-date" value="<?= e($initial['today']) ?>" max="<?= e($initial['today']) ?>" min="2000-01-01" required>
                         <span class="field-error" id="err-payment_date"></span>
                     </div>
-                    <div class="field span-2" data-field="notes">
-                        <label class="label" for="f-notes">Keterangan <span class="muted">(opsional)</span></label>
+                    <div class="field" data-field="notes">
+                        <label class="label" for="f-notes">Keterangan Tambahan <span class="muted">(opsional)</span></label>
                         <input class="input" id="f-notes" maxlength="255" placeholder="Contoh: dibayar tunai oleh wali santri">
                         <span class="field-error" id="err-notes"></span>
                     </div>
@@ -141,6 +155,76 @@ $this->section('topbar'); ?>
             <div class="form-actions">
                 <a class="btn btn-ghost" href="<?= e(url('/pembayaran')) ?>">Batal</a>
                 <button type="submit" class="btn btn-primary btn-lg" id="btn-save"><?= icon('check') ?>Simpan Pembayaran</button>
+            </div>
+        </div>
+    </section>
+</form>
+
+
+<!-- ============ Pemasukan Lain (uang masuk bukan dari tagihan santri) ============ -->
+<form id="in-form" novalidate autocomplete="off" hidden>
+    <div class="alert alert-danger mb-4" id="in-error" role="alert" hidden><?= icon('circle-alert') ?><div></div></div>
+    <?php if (empty($initial['ready'])): ?>
+    <div class="alert alert-warning mb-4" role="status"><?= icon('triangle-alert') ?><div>Pemasukan lain butuh migrasi database 014. Jalankan <b>php tools/migrate.php</b>, lalu muat ulang halaman.</div></div>
+    <?php endif; ?>
+    <section class="card">
+        <div class="card-body">
+            <div class="form-section form-section--stack">
+                <div class="form-section-head pay-step"><span class="pay-step-no" aria-hidden="true"><?= icon('banknote') ?></span><div><h3>Pemasukan Lain</h3><p>Uang masuk yang <b>bukan</b> pembayaran tagihan santri, mis. donasi atau bantuan. Untuk uang dari santri, gunakan <b>Pembayaran Tagihan Santri</b> agar sisa tagihan ikut berkurang.</p></div></div>
+                <div class="form-grid-3">
+                    <div class="field">
+                        <label class="label" for="in-code">Nomor Bukti</label>
+                        <input class="input" id="in-code" value="Otomatis saat disimpan" readonly tabindex="-1">
+                    </div>
+                    <div class="field" data-field="date">
+                        <label class="label" for="in-date">Tanggal Transaksi <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input" type="date" id="in-date" value="<?= e($initial['today']) ?>" max="<?= e($initial['today']) ?>" min="2000-01-01">
+                        <span class="field-error" id="in-err-date"></span>
+                    </div>
+                    <div class="field" data-field="account_id">
+                        <label class="label" for="in-account">Rekening Tujuan <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" id="in-account">
+                            <option value="">— Pilih kas / rekening —</option>
+                            <?php foreach ($initial['banks'] as $b): ?><option value="<?= (int) $b['id'] ?>"><?= e($b['label']) ?></option><?php endforeach; ?>
+                        </select>
+                        <span class="field-error" id="in-err-account_id"></span>
+                    </div>
+                    <div class="field" data-field="category">
+                        <label class="label" for="in-category">Kategori Pembayaran</label>
+                        <input class="input" id="in-category" maxlength="60" list="in-cat-list" placeholder="Pilih atau ketik sendiri">
+                        <datalist id="in-cat-list"><?php foreach ($initial['categories_in'] as $c): ?><option value="<?= e($c) ?>"><?php endforeach; ?></datalist>
+                        <span class="field-error" id="in-err-category"></span>
+                    </div>
+                    <div class="field" data-field="party">
+                        <label class="label" for="in-party">Dari (sumber dana)</label>
+                        <input class="input" id="in-party" maxlength="120" placeholder="Opsional">
+                        <span class="field-error" id="in-err-party"></span>
+                    </div>
+                    <div class="field" data-field="amount">
+                        <label class="label" for="in-amount">Nominal <span class="req" aria-hidden="true">*</span></label>
+                        <div class="input-group"><span class="affix" aria-hidden="true">Rp</span><input class="input" id="in-amount" data-money inputmode="numeric" placeholder="0"></div>
+                        <span class="field-error" id="in-err-amount"></span>
+                    </div>
+                    <div class="field span-2" data-field="description">
+                        <label class="label" for="in-desc">Uraian Pembayaran <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input" id="in-desc" maxlength="255" placeholder="Mis. Donasi alumni angkatan 2015">
+                        <span class="field-error" id="in-err-description"></span>
+                    </div>
+                    <div class="field" data-field="ref_no">
+                        <label class="label" for="in-ref">No. Referensi / Lampiran</label>
+                        <input class="input" id="in-ref" maxlength="60" placeholder="Opsional, mis. nomor kuitansi">
+                        <span class="field-error" id="in-err-ref_no"></span>
+                    </div>
+                    <div class="field span-3" data-field="note">
+                        <label class="label" for="in-note">Keterangan Tambahan <span class="muted">(opsional)</span></label>
+                        <input class="input" id="in-note" maxlength="255" placeholder="Catatan tambahan">
+                        <span class="field-error" id="in-err-note"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <a class="btn btn-ghost" href="<?= e(url('/pembayaran')) ?>">Batal</a>
+                <button type="submit" class="btn btn-primary btn-lg" id="in-save"><?= icon('check') ?>Simpan Pembayaran</button>
             </div>
         </div>
     </section>

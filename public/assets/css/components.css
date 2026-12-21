@@ -1320,23 +1320,34 @@ dialog.modal .field-error { min-height: 0; }
 .mut-list th { padding: 9px 10px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; }
 .mut-list td { padding: 8px 10px; vertical-align: top; }
 .mut-list th.num, .mut-list td.num { text-align: right; min-width: 6.5rem; }
-.mut-list .c-sel { width: 36px; min-width: 36px; padding-right: 0; }
+.mut-list .c-no { width: 72px; min-width: 72px; padding-right: 0; white-space: nowrap; }
+.mut-list .c-no .mut-check { vertical-align: middle; margin-right: 6px; }
+.mut-list .c-no-n, .mut-list .c-no-h { display: inline-block; min-width: 1.6em; color: var(--muted); vertical-align: middle; }
 .mut-check { width: 17px; height: 17px; margin: 0; cursor: pointer; accent-color: var(--green-800); }
 .mut-list .c-tgl { min-width: 5.5rem; }
 .mut-list .c-code { min-width: 7.5rem; }
-.mut-list .c-party { min-width: 8rem; }
-.mut-list .c-desc { min-width: 13rem; }
-.mut-list .c-cat { min-width: 6.5rem; }
-.mut-list .c-ref { min-width: 5.5rem; }
-.mut-list .c-note { min-width: 6rem; }
+.mut-list .c-jenis { min-width: 9.5rem; }
+.mut-list .c-jenis .badge { white-space: nowrap; }
+.mut-list .c-jenis .badge .icon { width: 12px; height: 12px; margin-right: 4px; }
+.mut-list .c-acc { min-width: 6.5rem; }
+.mut-list .c-desc { min-width: 15rem; }
 .mut-list .c-desc .cell-main { font-weight: 600; color: var(--text); }
 .mut-list td .cell-sub { font-size: var(--text-xs); }
-.mut-list a.vc-in, .mut-list span.vc-in { color: var(--masuk); font-weight: 600; }
-.mut-list a.vc-out, .mut-list span.vc-out { color: var(--keluar); font-weight: 600; }
+.mut-list a.vc-in, .mut-list span.vc-in, .mut-list .link-btn.vc-in { color: var(--masuk); font-weight: 600; }
+.mut-list a.vc-out, .mut-list span.vc-out, .mut-list .link-btn.vc-out { color: var(--keluar); font-weight: 600; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; text-align: left; }
 .mut-list tr.is-adj td { color: var(--muted); }
-.mut-list.mut-nosaldo .c-sal { display: none; }
+.mut-list tr.is-in td.c-no { box-shadow: inset 3px 0 0 var(--masuk); }
+.mut-list tr.is-out td.c-no { box-shadow: inset 3px 0 0 var(--keluar); }
+.mut-list tr.is-voided td.c-no { box-shadow: inset 3px 0 0 var(--line-strong); }
 .mut-list .col-actions { white-space: nowrap; }
 .mut-list tbody tr.is-picked { background: var(--sage-50); }
+.pay-sum { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-top: var(--space-2); }
+.pay-sum-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pay-sum-label { font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pay-sum-val { font-size: var(--text-md); font-weight: 700; color: var(--text); }
+.pay-sum-val.is-masuk { color: var(--masuk); }
+.pay-sum-val.is-keluar { color: var(--keluar); }
 
 /* Layar lebar & tinggi: halaman diam (tanpa gulir halaman); kartu "Hasil" mengisi sisa tinggi, hanya baris tabel yang bergulir di dalamnya,
    judul kolom tetap, dan kolom kiri (centang, Tgl, No. Bukti) ikut beku saat tabel digeser ke kanan. Layar lebih kecil: halaman bergulir biasa. */
@@ -1353,15 +1364,15 @@ dialog.modal .field-error { min-height: 0; }
   body.mut-fit .mut-results > .table-wrap { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
   body.mut-fit .mut-results > .pagination, body.mut-fit .mut-results > .empty { flex: none; }
   body.mut-fit .app-credit { flex: none; padding: var(--space-2) var(--space-6); border-top: 0; }
-  body.mut-fit .mut-list { min-width: 1060px; }
+  body.mut-fit .mut-list { min-width: 1180px; }
   body.mut-fit .mut-list thead th { z-index: 2; }
-  body.mut-fit .mut-list .c-sel, body.mut-fit .mut-list .c-tgl, body.mut-fit .mut-list .c-code { position: sticky; z-index: 1; background: var(--surface); }
-  body.mut-fit .mut-list thead th.c-sel, body.mut-fit .mut-list thead th.c-tgl, body.mut-fit .mut-list thead th.c-code { z-index: 4; background: var(--sage-50); }
-  body.mut-fit .mut-list .c-sel { left: 0; }
-  body.mut-fit .mut-list .c-tgl { left: 36px; width: 96px; min-width: 96px; max-width: 96px; }
-  body.mut-fit .mut-list .c-code { left: 132px; width: 156px; min-width: 156px; max-width: 156px; box-shadow: 3px 0 4px -2px rgba(20, 40, 28, .16); }
-  body.mut-fit .mut-list tbody tr:hover td.c-sel, body.mut-fit .mut-list tbody tr:hover td.c-tgl, body.mut-fit .mut-list tbody tr:hover td.c-code { background: var(--sage-50); }
-  body.mut-fit .mut-list tbody tr.is-picked td.c-sel, body.mut-fit .mut-list tbody tr.is-picked td.c-tgl, body.mut-fit .mut-list tbody tr.is-picked td.c-code { background: var(--sage-50); }
+  body.mut-fit .mut-list .c-no, body.mut-fit .mut-list .c-tgl, body.mut-fit .mut-list .c-code { position: sticky; z-index: 1; background: var(--surface); }
+  body.mut-fit .mut-list thead th.c-no, body.mut-fit .mut-list thead th.c-tgl, body.mut-fit .mut-list thead th.c-code { z-index: 4; background: var(--sage-50); }
+  body.mut-fit .mut-list .c-no { left: 0; width: 72px; min-width: 72px; max-width: 72px; box-sizing: border-box; }
+  body.mut-fit .mut-list .c-tgl { left: 72px; width: 96px; min-width: 96px; max-width: 96px; box-sizing: border-box; }
+  body.mut-fit .mut-list .c-code { left: 168px; width: 156px; min-width: 156px; max-width: 156px; box-sizing: border-box; box-shadow: 3px 0 4px -2px rgba(20, 40, 28, .16); }
+  body.mut-fit .mut-list tbody tr:hover td.c-no, body.mut-fit .mut-list tbody tr:hover td.c-tgl, body.mut-fit .mut-list tbody tr:hover td.c-code { background: var(--sage-50); }
+  body.mut-fit .mut-list tbody tr.is-picked td.c-no, body.mut-fit .mut-list tbody tr.is-picked td.c-tgl, body.mut-fit .mut-list tbody tr.is-picked td.c-code { background: var(--sage-50); }
 }
 
 /* Ponsel/tablet: kartu per mutasi — sel kosong disembunyikan, pilih-baris & Cetak Detail tidak dipakai */
@@ -1370,7 +1381,7 @@ dialog.modal .field-error { min-height: 0; }
   .mut-list td.c-desc .cell-main { font-size: var(--text-md); }
 }
 @media (max-width: 1023px) {
-  .mut-selbar, .mut-list .c-sel { display: none; }
+  .mut-selbar, .mut-list .c-no { display: none; }
   .mut-head { padding: var(--space-4); }
   .mut-tools { width: 100%; }
   .mut-tools .btn { flex: 1 1 auto; }

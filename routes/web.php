@@ -99,7 +99,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/print/pembayaran/{id:int}', [PrintController::class, 'payment'], ['can:payments.view']);
     $router->get('/print/tagihan/{id:int}', [PrintController::class, 'invoice'], ['can:payments.view']);
     $router->get('/print/laporan-pembayaran', [PrintController::class, 'paymentsReport'], ['can:payments.view']);
-    $router->get('/print/mutasi', [PrintController::class, 'mutations'], ['can:payments.view']);
+    $router->get('/print/transaksi', [PrintController::class, 'mutations'], ['can:payments.view']);
+    $router->get('/print/bukti-kas/{id:int}', [PrintController::class, 'voucher'], ['can:payments.view']);
     $router->get('/print/rekap-tarif', [RecapController::class, 'printTarif'], ['can:payments.view']);
     $router->get('/print/rekap-tagihan', [RecapController::class, 'printAll'], ['can:payments.view']);
     $router->get('/print/rekap-tagihan/{id:int}', [RecapController::class, 'printStudent'], ['can:payments.view']);
@@ -148,21 +149,19 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->put('/api/invoices/{id:int}', [InvoiceController::class, 'update'], ['can:payments.edit']);
     $router->delete('/api/invoices/{id:int}', [InvoiceController::class, 'destroy'], ['can:payments.delete']);
 
-    // Pembayaran: uang yang diterima dari santri; mengurangi sisa tagihan. Rekening sumber hanya informasi (tanpa saldo/mutasi)
+    // Pembayaran: satu daftar transaksi uang masuk & keluar per kas/rekening (konsep Mutasi Bank Cashflow MRB).
+    //  Pembayaran santri (BYR) mengurangi sisa tagihan; pemasukan lain (BM) & pengeluaran (BK) dicatat lewat /api/mutations.
     $router->get('/pembayaran', [PaymentController::class, 'index'], ['can:payments.view']);
     $router->get('/pembayaran/tambah', [PaymentController::class, 'create'], ['can:payments.create']);
     $router->get('/pembayaran/{id:int}', [PaymentController::class, 'show'], ['can:payments.view']);
+    $router->get('/mutasi', [PaymentController::class, 'legacyMutations'], ['can:payments.view']); // alamat lama menu Mutasi -> Pembayaran
     $router->get('/api/payments/list', [PaymentController::class, 'list'], ['can:payments.view']);
+    $router->get('/api/payments/export', [PaymentController::class, 'export'], ['can:reports.export']);
     $router->get('/api/payments/outstanding/{studentId:int}', [PaymentController::class, 'outstanding'], ['can:payments.view']);
     $router->get('/api/payments/{id:int}', [PaymentController::class, 'get'], ['can:payments.view']);
     $router->post('/api/payments', [PaymentController::class, 'store'], ['can:payments.create']);
     $router->post('/api/payments/{id:int}/void', [PaymentController::class, 'void'], ['can:payments.delete']);
     $router->delete('/api/payments/{id:int}', [PaymentController::class, 'destroy'], ['can:payments.delete']);
-
-    // Mutasi Kas & Bank: pemasukan/pengeluaran di luar pembayaran santri + saldo awal; buku besar gabungan dengan pembayaran
-    $router->get('/mutasi', [MutationController::class, 'index'], ['can:payments.view']);
-    $router->get('/api/mutations/list', [MutationController::class, 'list'], ['can:payments.view']);
-    $router->get('/api/mutations/export', [MutationController::class, 'export'], ['can:reports.export']);
     $router->get('/api/mutations/{id:int}', [MutationController::class, 'get'], ['can:payments.view']);
     $router->post('/api/mutations', [MutationController::class, 'store'], ['can:payments.create']);
     $router->put('/api/mutations/{id:int}', [MutationController::class, 'update'], ['can:payments.edit']);

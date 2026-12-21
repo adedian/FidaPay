@@ -9,7 +9,7 @@ use PDOException;
 /**
  * Master Kas & Rekening: daftar sumber dana (tipe kas atau bank) yang dipilih pada Pembayaran.
  * Saldo = saldo awal + pembayaran santri (belum dibatalkan) + pemasukan − pengeluaran manual + penyesuaian saldo.
- * Pemasukan/pengeluaran manual ada di menu Mutasi Kas & Bank (App\Models\Mutation).
+ * Pemasukan lain/pengeluaran manual dan daftar transaksinya ada di menu Pembayaran (App\Models\Mutation).
  */
 final class BankAccount
 {
