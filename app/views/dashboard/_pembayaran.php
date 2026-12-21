@@ -24,7 +24,7 @@ $years = range((int) date('Y') + 1, max(2020, (int) date('Y') - 6));
         </div>
     </section>
 
-    <form class="cls-filter pd-filter" id="pd-filter" autocomplete="off" novalidate>
+    <form class="cls-filter pd-filter" id="pd-filter" autocomplete="off" novalidate data-autofilter>
         <div class="field">
             <label class="label" for="pf-period">Periode tagihan</label>
             <select class="select" id="pf-period">
@@ -52,7 +52,7 @@ $years = range((int) date('Y') + 1, max(2020, (int) date('Y') - 6));
             <input class="input" type="date" id="pf-to" min="2000-01-01" max="2100-12-31">
         </div>
         <div class="cls-filter-actions">
-            <button type="submit" class="btn btn-primary" id="pf-apply"><?= icon('filter') ?>Tampilkan</button>
+            <button type="submit" class="btn btn-primary" id="pf-apply" data-apply><?= icon('filter') ?>Tampilkan</button>
             <button type="button" class="btn btn-secondary" id="pf-reset">Reset</button>
         </div>
     </form>

@@ -51,7 +51,7 @@ $t   = $sum['totals'];
         </div>
     </div>
 
-    <form class="cls-filter" id="cls-filter" autocomplete="off" novalidate>
+    <form class="cls-filter" id="cls-filter" autocomplete="off" novalidate data-autofilter>
         <div class="field">
             <label class="label" for="cf-jenjang">Jenjang</label>
             <select class="select" id="cf-jenjang"><option value="">Semua</option></select>
@@ -77,7 +77,7 @@ $t   = $sum['totals'];
             <select class="select" id="cf-year"></select>
         </div>
         <div class="cls-filter-actions">
-            <button type="submit" class="btn btn-primary" id="cf-apply"><?= icon('filter') ?>Tampilkan</button>
+            <button type="submit" class="btn btn-primary" id="cf-apply" data-apply><?= icon('filter') ?>Tampilkan</button>
             <button type="button" class="btn btn-secondary" id="cf-reset">Reset</button>
         </div>
     </form>

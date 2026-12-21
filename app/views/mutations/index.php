@@ -47,7 +47,6 @@ $this->endSection(); ?>
         </select>
     </div>
     <div class="mut-apply">
-        <button type="submit" class="btn btn-primary" id="f-apply">Terapkan</button>
         <button type="button" class="btn btn-secondary" id="f-reset">Reset</button>
     </div>
     <details class="mut-adv" id="f-adv">

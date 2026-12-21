@@ -12,7 +12,7 @@
 $more = ($f['month'] ?? 0) > 0 || ($f['year'] ?? 0) > 0 || ($f['from'] ?? '') !== '' || ($f['to'] ?? '') !== '';
 $count = (int) (($f['month'] ?? 0) > 0) + (int) (($f['year'] ?? 0) > 0) + (int) (($f['from'] ?? '') !== '') + (int) (($f['to'] ?? '') !== '');
 ?>
-<form class="toolbar<?= $more ? ' is-open' : '' ?>" id="recap-filters" method="get" action="<?= e($action) ?>" role="search" autocomplete="off">
+<form class="toolbar<?= $more ? ' is-open' : '' ?>" id="recap-filters" data-autofilter method="get" action="<?= e($action) ?>" role="search" autocomplete="off">
     <?php if ($santri): ?>
     <div class="field field-grow">
         <label class="label" for="f-q">Nama santri</label>
@@ -74,7 +74,7 @@ $count = (int) (($f['month'] ?? 0) > 0) + (int) (($f['year'] ?? 0) > 0) + (int) 
         </div>
     </div>
     <div class="toolbar-actions">
-        <button type="submit" class="btn btn-primary"><?= icon('search') ?>Terapkan</button>
+        <button type="submit" class="btn btn-primary" data-apply><?= icon('search') ?>Terapkan</button>
         <a class="btn btn-ghost" href="<?= e($action) ?>">Atur ulang</a>
     </div>
 </form>

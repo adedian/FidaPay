@@ -231,7 +231,7 @@
     if (f.period.value === 'range' && f.from.value && f.to.value && f.from.value > f.to.value) {
       var t = f.from.value; f.from.value = f.to.value; f.to.value = t;   // rentang terbalik: tukar saja
     }
-    if (f.period.value === 'range' && !f.from.value && !f.to.value) { App.toast('warning', 'Isi tanggal awal atau akhir rentang.'); return; }
+    if (f.period.value === 'range' && !f.from.value && !f.to.value) { if (!e.target.dataset.auto) { App.toast('warning', 'Isi tanggal awal atau akhir rentang.'); } return; }
     load(false);
   });
   $('#pf-reset').addEventListener('click', function () {

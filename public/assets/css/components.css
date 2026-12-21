@@ -1375,3 +1375,7 @@ dialog.modal .field-error { min-height: 0; }
   .mut-tools { width: 100%; }
   .mut-tools .btn { flex: 1 1 auto; }
 }
+
+/* Filter otomatis: tombol penerapan tidak perlu (data berubah langsung saat pilihan diganti) */
+form[data-autofilter] [data-apply] { display: none !important; }
+form[data-autofilter] .form-actions--inline:has(> [data-apply]:only-child) { display: none; }

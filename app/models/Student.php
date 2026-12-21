@@ -166,6 +166,60 @@ final class Student
         return str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 
+    /**
+     * No. urut berikutnya di satu kelas: terbesar + 1 (santri aktif/nonaktif; alumni & arsip tidak dihitung).
+     * Panggil DI DALAM transaksi: baris kelas itu dikunci agar dua admin bersamaan tidak mendapat nomor yang sama.
+     */
+    public static function nextUrut(string $jenjang, string $kelas, ?int $exceptId = null): int
+    {
+        $p = [$jenjang, $kelas];
+        $ex = '';
+        if ($exceptId !== null) {
+            $ex = ' AND id <> ?';
+            $p[] = $exceptId;
+        }
+        Database::fetchAll("SELECT id FROM students WHERE jenjang = ? AND kelas = ? AND deleted_at IS NULL AND status <> 'alumni'" . $ex . ' FOR UPDATE', $p);
+        return 1 + (int) Database::fetchValue("SELECT COALESCE(MAX(no_urut), 0) FROM students WHERE jenjang = ? AND kelas = ? AND deleted_at IS NULL AND status <> 'alumni'" . $ex, $p);
+    }
+
+    /**
+     * Rapikan no. urut: yang kembar atau kosong dalam satu kelas diberi nomor baru (terbesar + 1); yang sudah unik tidak diubah.
+     * @return int jumlah santri yang diberi nomor baru
+     */
+    public static function fixUrut(): int
+    {
+        $rows = Database::fetchAll(
+            "SELECT id, jenjang, kelas, no_urut FROM students WHERE deleted_at IS NULL AND status <> 'alumni'
+              ORDER BY jenjang, kelas, no_urut IS NULL, no_urut, name, id"
+        );
+        $groups = [];
+        foreach ($rows as $r) {
+            $groups[$r['jenjang'] . "\0" . $r['kelas']][] = $r;
+        }
+        $changed = 0;
+        foreach ($groups as $list) {
+            $seen = [];
+            $max = 0;
+            foreach ($list as $r) {
+                if ($r['no_urut'] !== null) {
+                    $max = max($max, (int) $r['no_urut']);
+                }
+            }
+            foreach ($list as $r) {
+                $n = $r['no_urut'] === null ? 0 : (int) $r['no_urut'];
+                if ($n > 0 && !isset($seen[$n])) {
+                    $seen[$n] = true;
+                    continue;
+                }
+                $max++;
+                $seen[$max] = true;
+                Database::execute('UPDATE students SET no_urut = ? WHERE id = ?', [$max, $r['id']]);
+                $changed++;
+            }
+        }
+        return $changed;
+    }
+
     public static function insert(array $d): int
     {
         Database::execute(

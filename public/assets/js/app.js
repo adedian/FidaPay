@@ -431,8 +431,25 @@
     });
   }
 
+  /* ---------- Filter otomatis ----------
+     <form data-autofilter>: mengganti pilihan (select), tanggal, centang, atau radio langsung mengirim form — tanpa tombol "Terapkan".
+     Tombol penerapan diberi data-apply (disembunyikan lewat CSS). Isian teks tidak ikut (kolom cari punya penanganan sendiri);
+     elemen dengan data-autosubmit / data-pick juga dilewati karena sudah punya penanganan sendiri. */
+  function initAutoFilter() {
+    document.addEventListener('change', function (e) {
+      var t = e.target, form = t && t.form;
+      if (!form || !form.hasAttribute('data-autofilter')) { return; }
+      if (t.hasAttribute('data-autosubmit') || t.hasAttribute('data-pick') || t.hasAttribute('data-no-auto')) { return; }
+      var type = (t.type || '').toLowerCase();
+      if (t.tagName !== 'SELECT' && ['date', 'month', 'checkbox', 'radio'].indexOf(type) < 0) { return; }
+      form.dataset.auto = '1';
+      try { if (form.requestSubmit) { form.requestSubmit(); } else { form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); } }
+      finally { delete form.dataset.auto; }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
-    initSidebar(); initNavGroups(); initDropdowns(); initForms(); initFlash(); initBack(); initFeatureWatch();
+    initAutoFilter(); initSidebar(); initNavGroups(); initDropdowns(); initForms(); initFlash(); initBack(); initFeatureWatch();
     $$('input[data-money]').forEach(bindMoney);
     $$('select[data-bind-label]').forEach(bindLabel);
   });

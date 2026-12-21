@@ -106,9 +106,8 @@ $this->endSection(); ?>
                 </div>
                 <div class="field" data-field="no_urut">
                     <label class="label" for="sd-urut">No. Urut</label>
-                    <input class="input" id="sd-urut" name="no_urut" inputmode="numeric" maxlength="4" autocomplete="off">
-                    <?php if ($tab): ?><span class="hint">Dipakai pada cetakan rekap.</span><?php endif; ?>
-                    <span class="field-error" id="err-no_urut"></span>
+                    <input class="input" id="sd-urut" name="no_urut" readonly tabindex="-1" placeholder="Otomatis" autocomplete="off">
+                    <span class="hint">Terisi otomatis per kelas (tidak ada yang kembar).</span>
                 </div>
                 <div class="field span-2" data-field="status" id="sd-status-field" hidden>
                     <label class="label" for="sd-status">Status</label>

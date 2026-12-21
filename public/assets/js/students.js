@@ -303,7 +303,6 @@
     $('#sd-cancel').addEventListener('click', function () { dlg.close(); });
     $('#sd-jenjang').addEventListener('change', fillKelasList);
     form.addEventListener('submit', submitForm);
-    $('#sd-urut').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D+/g, ''); });
   }
 
   App.watch(['students', 'savings'], function () { return load({ background: true }); }, data.rev);

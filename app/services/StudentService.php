@@ -109,6 +109,7 @@ final class StudentService
             $code = $d['student_code'] ?? Student::nextCode();
             try {
                 $id = Database::transaction(function () use ($d, $code): int {
+                    $d['no_urut'] = Student::nextUrut($d['jenjang'], $d['kelas']);
                     $id = Student::insert(array_merge($d, ['student_code' => $code, 'status' => 'aktif']));
                     $feeNotes = self::applyFees($id, $d['fees'], []);
                     SyncState::bump('students');
@@ -147,6 +148,9 @@ final class StudentService
         $changes = self::diff($old, $d);
         try {
             Database::transaction(function () use ($id, $d, $old, $changes): void {
+                if ($d['jenjang'] !== $old['jenjang'] || mb_strtoupper((string) $d['kelas']) !== mb_strtoupper((string) $old['kelas']) || $d['no_urut'] === null) {
+                    $d['no_urut'] = Student::nextUrut($d['jenjang'], $d['kelas'], $id); // pindah kelas / belum bernomor → nomor baru di kelas itu
+                }
                 Student::update($id, $d);
                 $changes = array_merge($changes, self::applyFees($id, $d['fees'], $old['fees'] ?? []));
                 SyncState::bump('students');
@@ -298,16 +302,6 @@ final class StudentService
             }
         }
 
-        $urutRaw = $str('no_urut');
-        $urut    = null;
-        if ($urutRaw !== '') {
-            if (!ctype_digit($urutRaw) || (int) $urutRaw < 1 || (int) $urutRaw > 9999) {
-                $e['no_urut'] = 'No. urut harus angka 1–9999.';
-            } else {
-                $urut = (int) $urutRaw;
-            }
-        }
-
         $fees = self::cleanFees($in['fees'] ?? null, $e);
 
         $status = $existing['status'] ?? 'aktif';
@@ -327,7 +321,7 @@ final class StudentService
         return [[
             'student_code' => $code,
             'nis'          => $nis === '' ? null : $nis,
-            'no_urut'      => $urut,
+            'no_urut'      => $existing['no_urut'] ?? null, // otomatis: diisi saat simpan (lihat create/update)
             'name'         => $name,
             'jenjang'      => $jenjang,
             'kelas'        => $kelas,

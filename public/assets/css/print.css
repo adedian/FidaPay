@@ -190,3 +190,6 @@
 .kartu-tarif col.c-no { width: 6%; } .kartu-tarif col.c-kat { width: 24%; } .kartu-tarif col.c-ura { width: 44%; } .kartu-tarif col.c-rp { width: 26%; }
 .kartu-tagihan col.c-no { width: 5%; } .kartu-tagihan col.c-ket { width: 31%; } .kartu-tagihan col.c-tgl { width: 12%; }
 .kartu-tagihan col.c-rp { width: 13%; } .kartu-tagihan col.c-st { width: 13%; }
+
+/* Filter otomatis: tombol penerapan tidak perlu (data berubah langsung saat pilihan diganti) */
+form[data-autofilter] [data-apply] { display: none !important; }

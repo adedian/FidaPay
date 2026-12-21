@@ -20,7 +20,7 @@ $hidden = $hidden ?? [];
         <button type="button" class="btn btn-secondary btn-sm print-opt-toggle" aria-expanded="false" aria-controls="print-options"><?= icon('filter') ?>Opsi</button>
         <button type="button" class="btn btn-primary" id="btn-print"><?= icon('printer') ?>Cetak</button>
     </div>
-    <form class="print-options" method="get" action="<?= e($action) ?>" id="print-options">
+    <form class="print-options" method="get" action="<?= e($action) ?>" id="print-options" data-autofilter>
         <?php foreach ($hidden as $k => $v): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($v) ?>"><?php endforeach; ?>
         <?php if (($showDates ?? true) === true): ?>
         <label>Dari <input class="input" type="date" name="from" value="<?= e($p['from']) ?>"></label>
@@ -35,7 +35,7 @@ $hidden = $hidden ?? [];
         <?php endif; ?>
         <label class="check"><input type="checkbox" name="meta" value="1"<?= $p['meta'] ? ' checked' : '' ?>> Sertakan waktu cetak</label>
         <?= $extra ?? '' ?>
-        <button type="submit" class="btn btn-secondary btn-sm">Terapkan</button>
+        <button type="submit" class="btn btn-secondary btn-sm" data-apply>Terapkan</button>
     </form>
     <p class="print-tip">Kertas <b><?= e($paper ?? 'A4 potret') ?></b>. Di dialog cetak pilih skala <b>100%</b> dan matikan <b>“Header dan footer”</b> (Opsi lainnya) agar hasil sama dengan pratinjau.</p>
 </div>

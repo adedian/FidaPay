@@ -85,7 +85,8 @@ final class Promotion
     /** Naik kelas: pindahkan kelas/jenjang aktif santri. */
     public static function moveStudent(int $id, string $jenjang, string $kelas): void
     {
-        Database::execute('UPDATE students SET jenjang = ?, kelas = ? WHERE id = ?', [$jenjang, $kelas, $id]);
+        $urut = Student::nextUrut($jenjang, $kelas, $id); // nomor urut baru di kelas tujuan (tidak bentrok)
+        Database::execute('UPDATE students SET jenjang = ?, kelas = ?, no_urut = ? WHERE id = ?', [$jenjang, $kelas, $urut, $id]);
     }
 
     /** Lulus: ubah menjadi alumni. Jenjang & kelas TIDAK diubah (menjadi "kelas terakhir"). */

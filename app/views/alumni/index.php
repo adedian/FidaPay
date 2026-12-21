@@ -12,7 +12,7 @@ $this->section('topbar'); ?>
 <section class="card" aria-labelledby="pull-title">
     <div class="card-head"><h2 id="pull-title">Tarik Data</h2></div>
     <div class="card-body">
-        <form id="pull-form" class="stack" autocomplete="off">
+        <form id="pull-form" class="stack" autocomplete="off" data-autofilter>
             <fieldset class="radio-row">
                 <legend class="label">Jenis data</legend>
                 <label class="radio-card"><input type="radio" name="mode" value="detail"><span><b>Detail</b><small>Data setiap alumni</small></span></label>
@@ -33,7 +33,7 @@ $this->section('topbar'); ?>
                 </div>
             </div>
             <div class="form-actions form-actions--inline">
-                <button type="submit" class="btn btn-primary" id="a-submit"><?= icon('eye') ?>Tampilkan Data</button>
+                <button type="submit" class="btn btn-primary" id="a-submit" data-apply><?= icon('eye') ?>Tampilkan Data</button>
             </div>
         </form>
     </div>
