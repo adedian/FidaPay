@@ -11,7 +11,7 @@ $this->section('topbar'); ?>
 
 $this->section('actions'); ?>
 <?php if ($initial['can_create']): ?>
-    <button type="button" class="btn btn-secondary" id="btn-out"><?= icon('arrow-up-right') ?>Tambah Pengeluaran</button>
+    <a class="btn btn-secondary" id="btn-out" href="<?= e(url('/pembayaran/pengeluaran/tambah')) ?>"><?= icon('arrow-up-right') ?>Tambah Pengeluaran</a>
     <a class="btn btn-primary" id="btn-in" href="<?= e(url('/pembayaran/tambah')) ?>"><?= icon('plus') ?>Tambah Pembayaran</a>
 <?php endif;
 $this->endSection(); ?>

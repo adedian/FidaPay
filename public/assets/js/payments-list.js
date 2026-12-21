@@ -375,11 +375,9 @@
     state.q = ''; state.code = ''; state.account = 0; state.student_id = 0; state.type = ''; state.status = 'semua'; state.category = ''; state.from = ''; state.to = ''; state.page = 1;
     syncControls(); load(); ctl.q.focus();
   });
-  var bo = $('#btn-out');
-  if (bo) { bo.addEventListener('click', function () { openForm('out'); }); }
-
   syncControls(); render();
-  // Kembali dari Tambah Pembayaran (pemasukan lain): konfirmasi sekali, lalu bersihkan alamat
-  if (new URLSearchParams(location.search).get('saved')) { App.toast('success', 'Pembayaran berhasil disimpan. Saldo rekening bertambah.'); var q0 = queryString(); history.replaceState(null, '', location.pathname + (q0 ? '?' + q0 : '')); }
+  // Kembali dari Tambah Pengeluaran: konfirmasi sekali, lalu bersihkan alamat
+  var savedFlag = new URLSearchParams(location.search).get('saved');
+  if (savedFlag) { App.toast('success', savedFlag === 'out' ? 'Pengeluaran berhasil disimpan. Saldo rekening berkurang.' : 'Pembayaran berhasil disimpan. Saldo rekening bertambah.'); var q0 = queryString(); history.replaceState(null, '', location.pathname + (q0 ? '?' + q0 : '')); }
   App.watch(['payments', 'accounts'], function () { return load({ background: true }); }, data.rev);
 })();

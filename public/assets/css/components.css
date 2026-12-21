@@ -1073,6 +1073,7 @@ tr.is-muted .cell-main { color: var(--text-2); }
 
 /* Form Pembayaran: ringkasan 5 kolom, kolom centang, input nominal pada tabel detail */
 .pay-summary--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pay-summary--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pay-check { width: 40px; text-align: center; }
 .table-stack.pay-list td.pay-check { order: -2; grid-column: 1 / -1; padding-bottom: var(--space-2); text-align: left; }
 .table input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green-700); cursor: pointer; }
@@ -1080,7 +1081,7 @@ tr.is-muted .cell-main { color: var(--text-2); }
 .pay-amount.is-over { border-color: var(--danger-700); }
 .mx-4 { margin-left: var(--space-4); margin-right: var(--space-4); }
 @media (max-width: 1100px) { .pay-summary--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .pay-summary--5 { grid-template-columns: minmax(0, 1fr); } .pay-amount { min-width: 0; width: 100%; } }
+@media (max-width: 640px) { .pay-summary--3, .pay-summary--5 { grid-template-columns: minmax(0, 1fr); } .pay-amount { min-width: 0; width: 100%; } }
 
 /* ---------- Tarif Massal (Master Data) ---------- */
 .tm-card { margin-bottom: var(--space-5); }

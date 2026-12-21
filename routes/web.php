@@ -153,7 +153,8 @@ $router->group(['middleware' => ['auth']], function ($router) {
     //  Pembayaran santri (BYR) mengurangi sisa tagihan; pemasukan lain (BM) & pengeluaran (BK) dicatat lewat /api/mutations.
     $router->get('/pembayaran', [PaymentController::class, 'index'], ['can:payments.view']);
     $router->get('/pembayaran/tambah', [PaymentController::class, 'create'], ['can:payments.create']);
-    $router->get('/pembayaran/{id:int}', [PaymentController::class, 'show'], ['can:payments.view']);
+    $router->get('/pembayaran/pengeluaran/tambah', [PaymentController::class, 'createExpense'], ['can:payments.create']);
+    $router->get('/pembayaran/{id:int}',[PaymentController::class, 'show'], ['can:payments.view']);
     $router->get('/mutasi', [PaymentController::class, 'legacyMutations'], ['can:payments.view']); // alamat lama menu Mutasi -> Pembayaran
     $router->get('/api/payments/list', [PaymentController::class, 'list'], ['can:payments.view']);
     $router->get('/api/payments/export', [PaymentController::class, 'export'], ['can:reports.export']);

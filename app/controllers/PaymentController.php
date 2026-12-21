@@ -88,6 +88,21 @@ final class PaymentController extends Controller
         ]]);
     }
 
+    /** GET /pembayaran/pengeluaran/tambah — form Tambah Pengeluaran (uang keluar, nomor BK) */
+    public function createExpense(Request $request): Response
+    {
+        if (!Mutation::ready()) {
+            throw new HttpException(503, 'Menu Pembayaran butuh migrasi database 014. Jalankan "php tools/migrate.php" (atau impor database/migrations/014_mutasi_kas_bank.sql), lalu muat ulang halaman.');
+        }
+        return $this->view('payments/expense', ['initial' => [
+            'rev'        => SyncState::revision(['payments', 'accounts']),
+            'today'      => date('Y-m-d'),
+            'banks'      => array_map(static fn (array $b): array => ['id' => $b['id'], 'label' => $b['label'], 'type' => $b['type'], 'saldo' => (int) $b['saldo']], BankAccount::active()),
+            'categories' => Mutation::categories('out'),
+            'can_master' => can('master.manage'),
+        ]]);
+    }
+
     /** GET /pembayaran/{id} — detail transaksi */
     public function show(Request $request, int $id): Response
     {
