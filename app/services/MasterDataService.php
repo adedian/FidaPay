@@ -675,6 +675,9 @@ final class MasterDataService
             foreach ($names as $k) {
                 $meta = ClassRoom::find($code, $k);
                 $h    = $heads[ClassRoom::key($code, $k)] ?? ['active' => 0, 'total' => 0];
+                if (($meta['is_hidden'] ?? false) && $h['total'] === 0) {
+                    continue; // sudah dihapus dari daftar
+                }
                 $rows[] = [
                     'id'            => $meta['id'] ?? null,
                     'jenjang'       => $code,
@@ -687,7 +690,7 @@ final class MasterDataService
                     'in_rule'       => ClassLadder::parse($code, $k) !== null,
                     'students'      => $h['total'],
                     'active_students' => $h['active'],
-                    'can_delete'    => $meta !== null && $h['total'] === 0,
+                    'can_delete'    => $h['total'] === 0,
                 ];
             }
         }
@@ -759,6 +762,9 @@ final class MasterDataService
                     ClassRoom::insert($d);
                 } else {
                     ClassRoom::update($old['id'], $d);
+                    if ($old['is_hidden']) {
+                        ClassRoom::unhide($old['id']); // kelas yang pernah dihapus ditambahkan lagi
+                    }
                 }
                 SyncState::bump('master', 'students');
                 if ($notes) {
@@ -774,21 +780,45 @@ final class MasterDataService
         return ['ok' => true, 'created' => $old === null];
     }
 
-    /** Hapus data kelas (wali, kapasitas, catatan). Kelas yang dibentuk aturan jenjang tetap tampil dengan pengaturan bawaan. */
+    /** Hapus kelas lewat id barisnya (tabel kelas). */
     public static function deleteClass(int $id, array $actor): array
     {
         $c = ClassRoom::findById($id);
         if ($c === null) {
             return ['ok' => false, 'notfound' => true];
         }
-        $n = (int) Database::fetchValue("SELECT COUNT(*) FROM students WHERE deleted_at IS NULL AND status <> 'alumni' AND jenjang = ? AND kelas = ?", [$c['jenjang'], $c['kelas']]);
+        return self::removeClass($c['jenjang'], $c['kelas'], $actor);
+    }
+
+    /**
+     * Hapus kelas dari daftar. Kelas tambahan (di luar aturan jenjang) dihapus barisnya; kelas bentukan aturan jenjang
+     * disembunyikan (aturan jenjang tidak diubah) dan dapat ditambahkan lagi lewat "Tambah Kelas". Kelas yang masih
+     * dipakai santri tidak boleh dihapus.
+     */
+    public static function removeClass(string $jenjang, string $kelas, array $actor): array
+    {
+        $jenjang = strtoupper(trim($jenjang));
+        $kelas   = mb_strtoupper(self::squish($kelas));
+        $row     = ClassRoom::find($jenjang, $kelas);
+        $inRule  = Level::exists($jenjang) && ClassLadder::parse($jenjang, $kelas) !== null;
+        if ($kelas === '' || ($row === null && !$inRule)) {
+            return ['ok' => false, 'notfound' => true];
+        }
+        $n = (int) Database::fetchValue("SELECT COUNT(*) FROM students WHERE deleted_at IS NULL AND status <> 'alumni' AND jenjang = ? AND kelas = ?", [$jenjang, $kelas]);
         if ($n > 0) {
             return ['ok' => false, 'in_use' => true, 'message' => 'Kelas ini masih dipakai ' . $n . ' santri, jadi tidak dapat dihapus. Pindahkan santrinya dulu, atau nonaktifkan kelasnya.'];
         }
-        Database::transaction(static function () use ($id, $c): void {
-            ClassRoom::delete($id);
+        if ($inRule) {
+            ClassRoom::ensureHiddenColumn();
+        }
+        Database::transaction(static function () use ($row, $inRule, $jenjang, $kelas): void {
+            if ($inRule) {
+                ClassRoom::hide($jenjang, $kelas);
+            } else {
+                ClassRoom::delete($row['id']);
+            }
             SyncState::bump('master', 'students');
-            AuditLog::record('Menghapus kelas', self::MODULE, $c['jenjang'] . ' ' . $c['kelas'], 'Data kelas dihapus');
+            AuditLog::record('Menghapus kelas', self::MODULE, $jenjang . ' ' . $kelas, 'Kelas dihapus dari daftar');
         });
         return ['ok' => true];
     }

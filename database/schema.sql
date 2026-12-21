@@ -518,6 +518,7 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
   `capacity`   SMALLINT UNSIGNED NULL COMMENT 'kapasitas santri; NULL = tanpa batas',
   `note`       VARCHAR(150) NULL,
   `is_active`  TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '0 = tidak dapat dipilih untuk santri baru/pindah kelas',
+  `is_hidden`  TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = kelas dihapus dari daftar (aturan jenjang tidak diubah)',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -525,13 +526,13 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 014
+-- schema_migrations: instalasi baru dari berkas ini sudah mencakup migrasi 001 s/d 015
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(100) NOT NULL PRIMARY KEY,
   `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2'), ('012_penyesuaian_saldo'), ('013_hapus_transaksi'), ('014_mutasi_kas_bank');
+INSERT IGNORE INTO `schema_migrations` (`version`) VALUES ('001_revisi1_kenaikan_alumni'), ('002_revisi2_indeks_dashboard'), ('003_pembayaran'), ('004_master_data'), ('005_jenjang_tahun_ajaran'), ('006_rombel_jenjang'), ('007_master_kelas'), ('008_tagihan_pembayaran_rekening'), ('009_tarif_massal'), ('010_tipe_kas_bank'), ('011_role_super_admin2'), ('012_penyesuaian_saldo'), ('013_hapus_transaksi'), ('014_mutasi_kas_bank'), ('015_kelas_disembunyikan');
 
 -- Saldo per santri: subkueri Database::STUDENT_BALANCES (bukan VIEW; hosting gratis menolak CREATE VIEW)
 

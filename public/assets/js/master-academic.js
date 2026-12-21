@@ -212,7 +212,7 @@
 
       var ac = el('td', 'col-actions', null, tr);
       U.actionBtn(ac, 'pencil', 'Atur kelas ' + c.jenjang + ' ' + c.kelas, 'Atur', function () { openRoom(c); });
-      if (c.id) { U.actionBtn(ac, 'trash', (c.in_rule ? 'Hapus pengaturan kelas ' : 'Hapus kelas ') + c.jenjang + ' ' + c.kelas, 'Hapus', function () { deleteRoom(c); }, 'btn-danger-ghost'); }
+      U.actionBtn(ac, 'trash', 'Hapus kelas ' + c.jenjang + ' ' + c.kelas, 'Hapus', function () { deleteRoom(c); }, 'btn-danger-ghost');
     });
     if (!shown) {
       var r = el('tr', null, null, ctbody), td = el('td', 'muted', 'Belum ada kelas untuk jenjang ini. Atur tingkat dan rombel di tab Jenjang.', r); td.colSpan = 5;
@@ -272,12 +272,12 @@
   }
   function deleteRoom(c) {
     U.removeFlow({
-      title: c.in_rule ? 'Hapus pengaturan kelas?' : 'Hapus kelas?',
-      message: c.in_rule ? 'Wali kelas, kapasitas, dan catatan kelas ini dihapus. Kelas tetap tersedia karena dibentuk aturan jenjang.' : 'Kelas ini belum dipakai santri. Penghapusan tidak dapat dibatalkan.',
+      title: 'Hapus kelas?',
+      message: c.in_rule ? 'Kelas ini tidak lagi muncul di daftar dan pilihan kelas. Aturan jenjang tidak berubah, dan kelas dapat ditambahkan kembali lewat "Tambah Kelas".' : 'Kelas ini belum dipakai santri. Penghapusan tidak dapat dibatalkan.',
       details: [{ label: 'Kelas', value: c.jenjang + ' ' + c.kelas }, { label: 'Wali kelas', value: c.homeroom || '–' }, { label: 'Santri tercatat', value: String(c.students) }],
       blocked: c.students > 0 ? 'Kelas ini masih dipakai ' + c.students + ' santri, jadi tidak dapat dihapus. Pindahkan santrinya dulu.' : null,
       deactivate: c.is_active ? function () { return deactivateRoom(c); } : null,
-      request: function () { return App.api('api/master/classes/' + c.id, { method: 'DELETE' }); },
+      request: function () { return App.api('api/master/classes/remove', { method: 'POST', data: { jenjang: c.jenjang, kelas: c.kelas } }); },
       done: function (res) { take(res.data); }
     });
   }

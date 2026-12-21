@@ -50,6 +50,7 @@ final class ClassRoom
                     'capacity'  => $r['capacity'] === null ? null : (int) $r['capacity'],
                     'note'      => $r['note'] === null || $r['note'] === '' ? null : (string) $r['note'],
                     'is_active' => (bool) $r['is_active'],
+                    'is_hidden' => !empty($r['is_hidden']), // kelas bentukan aturan jenjang yang dihapus dari daftar
                 ];
             }
             self::$available = true;
@@ -77,7 +78,8 @@ final class ClassRoom
     /** Kelas boleh dipilih untuk santri baru/pindah? (tanpa baris = aktif) */
     public static function isActive(string $jenjang, string $kelas): bool
     {
-        return self::find($jenjang, $kelas)['is_active'] ?? true;
+        $c = self::find($jenjang, $kelas);
+        return $c === null ? true : ($c['is_active'] && !$c['is_hidden']);
     }
 
     /** Santri per kelas (belum arsip, bukan alumni). @return array<string,array{active:int,total:int}> */
@@ -106,6 +108,39 @@ final class ClassRoom
             'UPDATE classrooms SET homeroom = ?, capacity = ?, note = ?, is_active = ? WHERE id = ?',
             [$d['homeroom'], $d['capacity'], $d['note'], $d['is_active'] ? 1 : 0, $id]
         );
+        self::flush();
+    }
+
+    /**
+     * Kolom is_hidden dibuat saat pertama dibutuhkan (hosting tanpa terminal: tidak perlu menjalankan migrasi 015 lebih dulu).
+     * DDL menutup transaksi otomatis di MySQL, jadi panggil SEBELUM Database::transaction().
+     */
+    public static function ensureHiddenColumn(): void
+    {
+        try {
+            Database::fetchValue('SELECT is_hidden FROM classrooms LIMIT 1');
+        } catch (PDOException) {
+            Database::execute('ALTER TABLE classrooms ADD COLUMN is_hidden TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active');
+        }
+        self::flush();
+    }
+
+    /** Sembunyikan kelas dari daftar & pilihan (membuat barisnya bila belum ada); wali, kapasitas, catatan dikosongkan. */
+    public static function hide(string $jenjang, string $kelas): void
+    {
+        $old = self::find($jenjang, $kelas);
+        if ($old === null) {
+            Database::execute('INSERT INTO classrooms (jenjang, kelas, is_active, is_hidden) VALUES (?, ?, 1, 1)', [$jenjang, $kelas]);
+        } else {
+            Database::execute('UPDATE classrooms SET homeroom = NULL, capacity = NULL, note = NULL, is_active = 1, is_hidden = 1 WHERE id = ?', [$old['id']]);
+        }
+        self::flush();
+    }
+
+    /** Tampilkan kembali kelas yang disembunyikan. */
+    public static function unhide(int $id): void
+    {
+        Database::execute('UPDATE classrooms SET is_hidden = 0 WHERE id = ?', [$id]);
         self::flush();
     }
 
