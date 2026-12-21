@@ -21,7 +21,7 @@ foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'i
 <head>
     <?php $this->partial('partials/head'); ?>
 </head>
-<body class="app-shell<?= $back ? ' is-inner' : '' ?>" data-feature-tabungan="<?= feature_enabled('tabungan') ? '1' : '0' ?>">
+<body class="app-shell<?= $back ? ' is-inner' : '' ?><?= ($bc = (string) $this->get('bodyClass', '')) !== '' ? ' ' . e($bc) : '' ?>" data-feature-tabungan="<?= feature_enabled('tabungan') ? '1' : '0' ?>">
 <a class="skip-link" href="#main">Lewati ke konten</a>
 
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">

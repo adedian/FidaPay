@@ -18,7 +18,8 @@ $period = $p['from'] !== '' || $p['to'] !== ''
     : 'Semua tanggal';
 $dirLabel = ['in' => 'Pemasukan saja', 'out' => 'Pengeluaran saja'][$f['dir']] ?? '';
 $srcLabel = ['pay' => 'Pembayaran santri', 'mut' => 'Pemasukan / pengeluaran', 'adj' => 'Penyesuaian saldo'][$f['src']] ?? '';
-$filtered = $f['q'] !== '' || $f['dir'] !== '' || $f['src'] !== '' || $f['category'] !== '';
+$selected = !empty($f['sel']);
+$filtered = $selected || $f['q'] !== '' || $f['dir'] !== '' || $f['src'] !== '' || $f['category'] !== '';
 
 $this->partial('partials/print_toolbar', [
     'back' => $back, 'action' => $action, 'hidden' => $hidden, 'showDates' => true, 'showRows' => false, 'p' => $p,
@@ -37,6 +38,7 @@ $this->partial('partials/print_toolbar', [
                 <?php if ($dirLabel !== ''): ?><div><dt>Jenis</dt><dd>:</dd><dd class="v"><?= e($dirLabel) ?></dd></div><?php endif; ?>
                 <?php if ($srcLabel !== ''): ?><div><dt>Sumber</dt><dd>:</dd><dd class="v"><?= e($srcLabel) ?></dd></div><?php endif; ?>
                 <?php if ($f['category'] !== ''): ?><div><dt>Kategori</dt><dd>:</dd><dd class="v"><?= e($f['category']) ?></dd></div><?php endif; ?>
+                <?php if ($selected): ?><div><dt>Cetak Detail</dt><dd>:</dd><dd class="v"><?= count($rows) ?> baris yang dipilih</dd></div><?php endif; ?>
                 <?php if ($f['q'] !== ''): ?><div><dt>Pencarian</dt><dd>:</dd><dd class="v"><?= e($f['q']) ?></dd></div><?php endif; ?>
             </dl>
 

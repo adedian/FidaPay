@@ -31,6 +31,13 @@ final class MutationService
         };
         $dir = $s('dir');
         $src = $s('src');
+        // sel = baris terpilih untuk "Cetak Detail": "pay:12,mut:5,adj:3" (maks. 200); bila ada, hanya baris itu yang dipakai
+        $sel = [];
+        foreach (array_slice(explode(',', $s('sel')), 0, 200) as $tok) {
+            if (preg_match('/^(pay|mut|adj):(\d{1,10})$/', trim($tok), $m)) {
+                $sel[$m[1]][(int) $m[2]] = (int) $m[2];
+            }
+        }
         return [
             'q'        => mb_substr($s('q'), 0, 100),
             'account'  => max(0, (int) ($q['account'] ?? 0)),
@@ -39,6 +46,7 @@ final class MutationService
             'category' => mb_substr($s('category'), 0, 60),
             'from'     => $date($s('from')),
             'to'       => $date($s('to')),
+            'sel'      => array_map('array_values', $sel),
             'order'    => ($s('order') === 'asc') ? 'asc' : 'desc',
             'page'     => max(1, (int) ($q['page'] ?? 1)),
             'per_page' => in_array((int) ($q['per_page'] ?? 0), [10, 25, 50, 100], true) ? (int) $q['per_page'] : self::PER_PAGE,

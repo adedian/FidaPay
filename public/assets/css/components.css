@@ -1170,6 +1170,8 @@ tr.is-muted .cell-main { color: var(--text-2); }
 .detail-scroll { scroll-behavior: auto; scrollbar-width: thin; }
 .detail-scroll:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--focus); }
 .detail-scroll .table { min-width: 680px; }
+.detail-scroll tbody tr.is-current > td { background: var(--sage-50); }
+.detail-scroll tbody tr.is-current > td:first-child { box-shadow: inset 3px 0 0 var(--green-700); }
 @media (max-width: 560px) {
   .detail-nav { width: 100%; }
   .detail-nav .detail-nav-btn { flex: 1 1 0; min-width: 0; gap: 2px; padding-left: 4px; padding-right: 4px; white-space: nowrap; font-size: .8125rem; justify-content: center; }
@@ -1279,15 +1281,97 @@ dialog.modal .field-error { min-height: 0; }
   .table-stack td.recap-name { max-width: none; }
 }
 
-/* ---------- Mutasi Kas & Bank: kartu saldo per kas/rekening ---------- */
-.mut-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+/* ---------- Mutasi Kas & Bank (konsep Mutasi Bank di Cashflow): chip saldo, filter, "Hasil", tabel padat ---------- */
+.mut-accounts { display: flex; gap: var(--space-2); margin-bottom: var(--space-3); overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
 .mut-accounts:empty { display: none; }
-.mut-acc { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: var(--space-3) var(--space-4); background: var(--surface, #fff); border: 1px solid var(--line); border-radius: var(--radius-lg, 14px); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.mut-acc:hover { border-color: var(--green-700); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
-.mut-acc.is-active { border-color: var(--green-700); box-shadow: 0 0 0 2px rgba(47, 133, 90, .25); }
+.mut-acc { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); cursor: pointer; font: inherit; font-size: var(--text-sm); color: var(--text-2); transition: border-color .15s, background .15s; }
+.mut-acc:hover { border-color: var(--green-700); background: var(--sage-50); }
+.mut-acc.is-active { border-color: var(--green-800); background: var(--green-800); color: #fff; }
+.mut-acc.is-active .mut-acc-saldo { color: #fff; }
 .mut-acc.is-muted { opacity: .65; }
-.mut-acc-top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-sm, .85rem); }
-.mut-acc-top .icon { width: 16px; height: 16px; flex: none; }
-.mut-acc-name { font-weight: 600; color: var(--ink, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mut-acc-saldo { font-size: 1.25rem; font-weight: 700; }
-.mut-acc-sub { font-size: .78rem; color: var(--muted); }
+.mut-acc .icon { width: 16px; height: 16px; flex: none; }
+.mut-acc-name { font-weight: 600; white-space: nowrap; }
+.mut-acc-saldo { font-weight: 700; color: var(--text); white-space: nowrap; }
+.mut-acc-saldo.is-keluar { color: var(--keluar); }
+
+.mut-filters { align-items: flex-end; }
+.mut-filters .mut-apply { display: flex; gap: var(--space-2); align-items: flex-end; }
+.mut-adv { flex: 1 1 100%; }
+.mut-adv > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.mut-adv > summary::-webkit-details-marker { display: none; }
+.mut-adv > summary .icon { width: 1rem; height: 1rem; }
+.mut-adv[open] > summary { background: var(--sage-100); }
+.mut-adv-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); }
+.mut-adv-body .field { flex: 1 1 11rem; min-width: 0; }
+
+.mut-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-3); }
+.mut-head h2 { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); color: var(--green-900); }
+.mut-sum { margin-top: 2px; font-size: var(--text-sm); }
+.mut-sum b { font-variant-numeric: tabular-nums; color: var(--text); }
+.mut-sum b.is-masuk { color: var(--masuk); }
+.mut-sum b.is-keluar { color: var(--keluar); }
+.mut-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.mut-selbar { display: inline-flex; align-items: center; gap: var(--space-2); }
+.mut-sel-count { font-size: var(--text-sm); color: var(--muted); }
+.mut-sel-clear { background: none; border: 0; padding: 0; color: var(--green-800); font: inherit; font-size: var(--text-sm); text-decoration: underline; cursor: pointer; }
+.btn.is-disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+
+.mut-list { min-width: 0; font-size: var(--text-sm); }
+.mut-list th { padding: 9px 10px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; }
+.mut-list td { padding: 8px 10px; vertical-align: top; }
+.mut-list th.num, .mut-list td.num { text-align: right; min-width: 6.5rem; }
+.mut-list .c-sel { width: 36px; min-width: 36px; padding-right: 0; }
+.mut-check { width: 17px; height: 17px; margin: 0; cursor: pointer; accent-color: var(--green-800); }
+.mut-list .c-tgl { min-width: 5.5rem; }
+.mut-list .c-code { min-width: 7.5rem; }
+.mut-list .c-party { min-width: 8rem; }
+.mut-list .c-desc { min-width: 13rem; }
+.mut-list .c-cat { min-width: 6.5rem; }
+.mut-list .c-ref { min-width: 5.5rem; }
+.mut-list .c-note { min-width: 6rem; }
+.mut-list .c-desc .cell-main { font-weight: 600; color: var(--text); }
+.mut-list td .cell-sub { font-size: var(--text-xs); }
+.mut-list a.vc-in, .mut-list span.vc-in { color: var(--masuk); font-weight: 600; }
+.mut-list a.vc-out, .mut-list span.vc-out { color: var(--keluar); font-weight: 600; }
+.mut-list tr.is-adj td { color: var(--muted); }
+.mut-list.mut-nosaldo .c-sal { display: none; }
+.mut-list .col-actions { white-space: nowrap; }
+.mut-list tbody tr.is-picked { background: var(--sage-50); }
+
+/* Layar lebar & tinggi: halaman diam (tanpa gulir halaman); kartu "Hasil" mengisi sisa tinggi, hanya baris tabel yang bergulir di dalamnya,
+   judul kolom tetap, dan kolom kiri (centang, Tgl, No. Bukti) ikut beku saat tabel digeser ke kanan. Layar lebih kecil: halaman bergulir biasa. */
+@media screen and (min-width: 1100px) and (min-height: 740px) {
+  body.mut-fit { overflow: hidden; }
+  body.mut-fit .main { height: 100vh; min-height: 0; }
+  body.mut-fit .main > .content { flex: 1 1 0; min-height: 0; max-width: none; display: flex; flex-direction: column; padding: var(--space-5) var(--space-6) var(--space-2); }
+  body.mut-fit .page-head { flex: none; margin-bottom: var(--space-3); }
+  body.mut-fit .page-lead { margin-top: 4px; font-size: var(--text-sm); }
+  body.mut-fit .mut-accounts, body.mut-fit .mut-pin { flex: none; }
+  body.mut-fit .mut-filters { margin-bottom: var(--space-3); }
+  body.mut-fit .mut-results { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-top: 0; }
+  body.mut-fit .mut-head { flex: none; padding-bottom: var(--space-2); }
+  body.mut-fit .mut-results > .table-wrap { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+  body.mut-fit .mut-results > .pagination, body.mut-fit .mut-results > .empty { flex: none; }
+  body.mut-fit .app-credit { flex: none; padding: var(--space-2) var(--space-6); border-top: 0; }
+  body.mut-fit .mut-list { min-width: 1060px; }
+  body.mut-fit .mut-list thead th { z-index: 2; }
+  body.mut-fit .mut-list .c-sel, body.mut-fit .mut-list .c-tgl, body.mut-fit .mut-list .c-code { position: sticky; z-index: 1; background: var(--surface); }
+  body.mut-fit .mut-list thead th.c-sel, body.mut-fit .mut-list thead th.c-tgl, body.mut-fit .mut-list thead th.c-code { z-index: 4; background: var(--sage-50); }
+  body.mut-fit .mut-list .c-sel { left: 0; }
+  body.mut-fit .mut-list .c-tgl { left: 36px; width: 96px; min-width: 96px; max-width: 96px; }
+  body.mut-fit .mut-list .c-code { left: 132px; width: 156px; min-width: 156px; max-width: 156px; box-shadow: 3px 0 4px -2px rgba(20, 40, 28, .16); }
+  body.mut-fit .mut-list tbody tr:hover td.c-sel, body.mut-fit .mut-list tbody tr:hover td.c-tgl, body.mut-fit .mut-list tbody tr:hover td.c-code { background: var(--sage-50); }
+  body.mut-fit .mut-list tbody tr.is-picked td.c-sel, body.mut-fit .mut-list tbody tr.is-picked td.c-tgl, body.mut-fit .mut-list tbody tr.is-picked td.c-code { background: var(--sage-50); }
+}
+
+/* Ponsel/tablet: kartu per mutasi — sel kosong disembunyikan, pilih-baris & Cetak Detail tidak dipakai */
+@container tw (max-width: 800px) {
+  .mut-list td.is-empty { display: none; }
+  .mut-list td.c-desc .cell-main { font-size: var(--text-md); }
+}
+@media (max-width: 1023px) {
+  .mut-selbar, .mut-list .c-sel { display: none; }
+  .mut-head { padding: var(--space-4); }
+  .mut-tools { width: 100%; }
+  .mut-tools .btn { flex: 1 1 auto; }
+}

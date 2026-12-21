@@ -145,10 +145,8 @@ body.kbd-open .main { padding-bottom: 0; }
 .page-actions:has(> :nth-child(4):last-child) > .btn-primary { grid-column: 1 / -1; }
 .page-actions:has(> :nth-child(4):last-child) > :not(.btn-primary) { grid-column: auto; }
 .page-actions .btn { white-space: normal; line-height: 1.2; text-align: center; padding-inline: var(--space-3); }
-/* Mutasi: Pemasukan & Pengeluaran berdampingan di atas, Cetak/Excel/PDF satu baris di bawahnya */
-.page-actions:has(#btn-export-pdf) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.page-actions:has(#btn-export-pdf) > * { grid-column: span 2; }
-.page-actions:has(#btn-export-pdf) > #btn-in, .page-actions:has(#btn-export-pdf) > #btn-out { grid-column: span 3; order: -2; }
+/* Mutasi: Pengeluaran & Pemasukan berdampingan */
+.page-actions > #btn-in, .page-actions > #btn-out { grid-column: auto; order: 0; }
 .section + .section { margin-top: var(--space-6); }
 
 /* ---------- Kartu, panel, statistik ---------- */
@@ -232,6 +230,14 @@ body.kbd-open .main { padding-bottom: 0; }
   .sort-bar { padding: var(--space-2) var(--space-3); }
   .pagination { justify-content: center; padding: var(--space-3); }
 }
+
+/* Mutasi: kepala "Hasil" jadi kartu sendiri (pembungkus daftar transparan di ponsel); chip saldo bisa digeser */
+.mut-head { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--radius-xl); box-shadow: var(--card-shadow); margin-bottom: var(--space-3); }
+.mut-accounts { margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4); }
+.mut-filters .mut-apply { width: 100%; }
+.mut-filters .mut-apply .btn { flex: 1; }
+.mut-adv-body .field { flex: 1 1 calc(50% - var(--space-3)); }
+.mut-adv-body .chips { width: 100%; }
 
 /* Kartu ringkasan (Transaksi / Total / Dibatalkan, dll.): 2 kolom, kartu ganjil terakhir selebar layar — jauh lebih pendek dari 1 kolom */
 @media (max-width: 480px) {

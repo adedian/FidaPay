@@ -23,7 +23,7 @@
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function today() { var p = TODAY.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
-  function filterCount() { return [state.src, state.category, state.from, state.to].filter(Boolean).length; }
+  function filterCount() { return [state.dir, state.category, state.from, state.to].filter(Boolean).length; }
   function syncControls() {
     ctl.q.value = state.q; ctl.account.value = state.account ? String(state.account) : ''; ctl.dir.value = state.dir; ctl.src.value = state.src;
     ctl.category.value = state.category; ctl.from.value = state.from; ctl.to.value = state.to;
@@ -38,33 +38,35 @@
     return p.toString();
   }
 
-  /* ---------- kartu saldo per kas/rekening ---------- */
+  /* ---------- saldo per kas/rekening: deretan chip (klik = saring kas/rekening itu) ---------- */
   function renderAccounts() {
     var box = $('#mut-accounts'); box.textContent = '';
     (data.accounts || []).forEach(function (a) {
       var c = el('button', 'mut-acc' + (state.account === a.id ? ' is-active' : '') + (a.active ? '' : ' is-muted'), null, box);
-      c.type = 'button'; c.title = 'Tampilkan mutasi ' + a.name;
-      var top = el('div', 'mut-acc-top', null, c);
-      top.appendChild(App.icon(a.type === 'kas' ? 'wallet' : 'banknote'));
-      el('span', 'mut-acc-name', a.name, top);
-      el('div', 'mut-acc-saldo tabular' + (a.saldo < 0 ? ' is-keluar' : ''), App.rupiah(a.saldo), c);
-      el('div', 'mut-acc-sub', a.opening ? 'Saldo awal ' + App.rupiah(a.opening) + (a.opening_date ? ' (' + fmtDate(a.opening_date) + ')' : '') : 'Saldo awal belum diisi', c);
+      c.type = 'button'; c.setAttribute('aria-pressed', state.account === a.id ? 'true' : 'false');
+      c.title = (a.opening ? 'Saldo awal ' + App.rupiah(a.opening) + (a.opening_date ? ' (' + fmtDate(a.opening_date) + ')' : '') : 'Saldo awal belum diisi') + ' — klik untuk menampilkan mutasi ' + a.name;
+      c.appendChild(App.icon(a.type === 'kas' ? 'wallet' : 'banknote'));
+      el('span', 'mut-acc-name', a.name, c);
+      el('span', 'mut-acc-saldo tabular' + (a.saldo < 0 ? ' is-keluar' : ''), App.rupiah(a.saldo), c);
       c.addEventListener('click', function () { state.account = state.account === a.id ? 0 : a.id; state.page = 1; syncControls(); load(); });
     });
   }
 
+  /* ---------- ringkasan di kepala "Hasil": baris · debit · kredit · selisih (+ saldo bila satu kas/rekening) ---------- */
   function renderSummary() {
-    var s = data.summary, scoped = state.account > 0 ? '' : ' (semua kas/rekening)';
-    $('#s-open-label').textContent = state.from ? 'Saldo Awal Periode' : 'Saldo Awal';
-    $('#s-close-label').textContent = (state.from ? 'Saldo Akhir Periode' : 'Saldo Akhir') + (s.scoped ? '*' : '');
-    $('#s-open').textContent = App.rupiah(s.opening);
-    $('#s-in').textContent = App.rupiah(s.in);
-    $('#s-out').textContent = App.rupiah(s.out);
-    var cl = $('#s-close'); cl.textContent = App.rupiah(s.closing); cl.className = 'stat-value' + (s.closing < 0 ? ' is-keluar' : '');
-    $('#s-close').title = s.scoped ? 'Saldo akhir hanya dari mutasi yang cocok dengan filter' + scoped : '';
+    var s = data.summary, box = $('#mut-sum'); box.textContent = '';
+    function part(label, val, cls) { box.appendChild(document.createTextNode(label + ' ')); el('b', cls || '', val, box); }
+    box.appendChild(document.createTextNode(App.formatMoney(data.total) + ' baris'));
+    box.appendChild(document.createTextNode(' · ')); part('debit', App.rupiah(s.in), 'is-masuk');
+    box.appendChild(document.createTextNode(' · ')); part('kredit', App.rupiah(s.out), 'is-keluar');
+    box.appendChild(document.createTextNode(' · ')); part('selisih', App.rupiah(s.in - s.out), s.in - s.out < 0 ? 'is-keluar' : '');
+    if (state.account > 0 && !s.scoped) {
+      box.appendChild(document.createTextNode(' · ')); part(state.from ? 'saldo awal periode' : 'saldo awal', App.rupiah(s.opening));
+      box.appendChild(document.createTextNode(' · ')); part('saldo akhir', App.rupiah(s.closing), s.closing < 0 ? 'is-keluar' : '');
+    }
   }
 
-  var tbody = $('#tbody'), wrap = $('#table-wrap'), empty = $('#empty');
+  var tbody = $('#tbody'), wrap = $('#table-wrap'), empty = $('#empty'), table = $('.mut-list');
 
   function iconBtn(parent, tag, name, title, short) {
     var b = el(tag, 'btn btn-ghost btn-icon btn-sm', null, parent);
@@ -73,43 +75,90 @@
     return b;
   }
 
+  /* ---------- pilih baris untuk "Cetak Detail" (bertahan antar halaman/filter selama tab terbuka) ---------- */
+  var SEL_KEY = 'fp_mut_sel', SEL_MAX = 200, sel = [];
+  try { var sj = JSON.parse(window.sessionStorage.getItem(SEL_KEY) || '[]'); if (Array.isArray(sj)) { sel = sj.map(String); } } catch (x) { /* sessionStorage tidak tersedia */ }
+  function saveSel() { try { window.sessionStorage.setItem(SEL_KEY, JSON.stringify(sel)); } catch (x) { /* abaikan */ } }
+  function rowKey(r) { return r.src + ':' + r.ref_id; }
+  function paintSel() {
+    var boxes = $$('.mut-check[data-key]', tbody), on = 0;
+    boxes.forEach(function (b) { var c = sel.indexOf(b.dataset.key) !== -1; b.checked = c; if (c) { on++; } var tr = b.closest('tr'); if (tr) { tr.classList.toggle('is-picked', c); } });
+    var all = $('#sel-all'); all.checked = boxes.length > 0 && on === boxes.length; all.indeterminate = on > 0 && on < boxes.length;
+    $('#sel-count').textContent = sel.length ? sel.length + ' baris dipilih' : '';
+    $('#sel-clear').hidden = !sel.length;
+    var pb = $('#btn-print-sel');
+    pb.setAttribute('aria-disabled', sel.length ? 'false' : 'true');
+    pb.classList.toggle('is-disabled', !sel.length);
+    pb.href = sel.length ? App.url('print/mutasi') + '?sel=' + encodeURIComponent(sel.join(',')) : '#';
+  }
+  function toggleKey(k, on) {
+    var i = sel.indexOf(k);
+    if (on && i === -1) { if (sel.length >= SEL_MAX) { App.toast('warning', 'Maksimal ' + SEL_MAX + ' baris sekali cetak.'); return false; } sel.push(k); }
+    if (!on && i !== -1) { sel.splice(i, 1); }
+    return true;
+  }
+  $('#btn-print-sel').addEventListener('click', function (e) { if (!sel.length) { e.preventDefault(); App.toast('warning', 'Centang baris pada tabel terlebih dahulu.'); } });
+  $('#sel-clear').addEventListener('click', function () { sel = []; saveSel(); paintSel(); });
+  $('#sel-all').addEventListener('change', function (e) {
+    var on = e.target.checked;
+    $$('.mut-check[data-key]', tbody).forEach(function (b) { toggleKey(b.dataset.key, on); });
+    saveSel(); paintSel();
+  });
+
+  function cell(tr, cls, text) {
+    var td = el('td', cls, null, tr);
+    if (text === '' || text == null) { td.classList.add('is-empty'); } else { td.textContent = text; }
+    return td;
+  }
+
   function renderRows() {
     tbody.textContent = '';
     var has = data.rows.length > 0;
     wrap.hidden = !has; empty.hidden = has;
+    table.classList.toggle('mut-nosaldo', !(state.account > 0));
+    var sortBtn = $('#sort-date'); sortBtn.setAttribute('aria-label', 'Urutkan tanggal: ' + (state.order === 'asc' ? 'terlama dulu' : 'terbaru dulu'));
+    $('span', sortBtn).textContent = 'Tgl ' + (state.order === 'asc' ? '▲' : '▼');
     if (!has) {
       var filtered = state.q || state.account || state.dir || state.src || state.category || state.from || state.to;
       $('#empty-title').textContent = filtered ? 'Tidak ada mutasi yang cocok' : 'Belum ada mutasi';
       $('#empty-text').textContent = filtered ? 'Coba ubah atau hapus sebagian filter.' : 'Isi saldo awal kas/rekening di Master Data, lalu catat pemasukan dan pengeluaran di sini.';
     }
     data.rows.forEach(function (r) {
-      var tr = el('tr', null, null, tbody);
-      el('td', 'nowrap tabular', fmtDate(r.date), tr);
-      var cd = el('td', 'nowrap', null, tr);
-      if (r.src === 'pay') { var a = el('a', 'cell-link', r.code, cd); a.href = App.url('pembayaran/' + r.ref_id); }
-      else if (r.code) { el('span', 'tabular', r.code, cd); } else { el('span', 'muted', '—', cd); }
-      el('td', null, r.account_name || 'Tanpa kas/rekening', tr);
-      var kd = el('td', 'cell-desc', null, tr);
-      el('div', 'cell-main', r.description, kd);
-      var sub = [r.party, r.ref_no ? 'Ref: ' + r.ref_no : '', r.note].filter(Boolean).join(' • ');
-      if (sub) { el('div', 'cell-sub', sub, kd); }
-      if (r.category) { el('span', 'badge ' + (r.src === 'pay' ? 'badge-info' : r.src === 'adj' ? 'badge-muted' : 'badge-gold'), r.category, el('div', 'cell-sub', null, kd)); }
-      el('td', 'num', null, tr).appendChild(r.in ? el('span', 'amt is-masuk', App.rupiah(r.in)) : el('span', 'muted', '—'));
-      el('td', 'num', null, tr).appendChild(r.out ? el('span', 'amt is-keluar', App.rupiah(r.out)) : el('span', 'muted', '—'));
-      var sd = el('td', 'num', null, tr);
-      if (r.running === null) { el('span', 'muted', '—', sd); } else { el('span', 'amt tabular' + (r.running < 0 ? ' is-keluar' : ''), App.rupiah(r.running), sd); }
-      var ac = el('td', 'col-actions', null, tr);
-      if (r.src === 'pay') { var v = iconBtn(ac, 'a', 'eye', 'Lihat pembayaran', 'Detail'); v.href = App.url('pembayaran/' + r.ref_id); }
+      var tr = el('tr', r.src === 'adj' ? 'is-adj' : null, null, tbody);
+      var cs = el('td', 'c-sel', null, tr), cb = el('input', 'mut-check', null, cs);
+      cb.type = 'checkbox'; cb.dataset.key = rowKey(r); cb.setAttribute('aria-label', 'Pilih ' + (r.code || r.description));
+      cb.addEventListener('change', function () { if (!toggleKey(cb.dataset.key, cb.checked)) { cb.checked = false; } saveSel(); paintSel(); });
+      var tg = el('td', 'nowrap tabular c-tgl', null, tr);
+      el('span', null, fmtDate(r.date), tg);
+      if (r.account_name) { el('div', 'cell-sub', r.account_name, tg); }
+      var cd = el('td', 'nowrap c-code', null, tr);
+      var prefix = String(r.code || '').slice(0, 2).toUpperCase();
+      var vc = prefix === 'BM' ? ' vc-in' : (prefix === 'BK' ? ' vc-out' : '');
+      if (r.src === 'pay') { var a = el('a', 'cell-link' + vc, r.code, cd); a.href = App.url('pembayaran/' + r.ref_id); a.title = 'Lihat pembayaran ' + r.code; }
+      else if (r.code) { el('span', 'tabular' + vc, r.code, cd); } else { cd.classList.add('is-empty'); }
+      cell(tr, 'c-party', r.party || '');
+      var kd = el('td', 'c-desc', null, tr);
+      el('span', 'cell-main', r.description, kd);
+      cell(tr, 'c-cat', r.category || '');
+      cell(tr, 'c-ref', r.ref_no || '');
+      cell(tr, 'c-note', r.note || '');
+      var dd = el('td', 'num c-deb' + (r.in ? '' : ' is-empty'), null, tr); if (r.in) { el('span', 'amt is-masuk', App.rupiah(r.in), dd); }
+      var kk = el('td', 'num c-kre' + (r.out ? '' : ' is-empty'), null, tr); if (r.out) { el('span', 'amt is-keluar', App.rupiah(r.out), kk); }
+      var sd = el('td', 'num c-sal' + (r.running === null ? ' is-empty' : ''), null, tr);
+      if (r.running !== null) { el('span', 'amt tabular' + (r.running < 0 ? ' is-keluar' : ''), App.rupiah(r.running), sd); }
+      var ac = el('td', 'col-actions c-act', null, tr);
+      if (r.src === 'pay') { var v = el('a', 'btn btn-ghost btn-sm', 'Detail', ac); v.href = App.url('pembayaran/' + r.ref_id); }
       else if (r.src === 'mut') {
         if (raw.can_edit) { iconBtn(ac, 'button', 'pencil', 'Ubah mutasi', 'Ubah').addEventListener('click', function () { openForm(null, r.ref_id); }); }
         if (raw.can_void) { iconBtn(ac, 'button', 'circle-x', 'Batalkan mutasi', 'Batalkan').addEventListener('click', function () { openVoid(r); }); }
       } else { el('span', 'muted small', 'Atur Saldo', ac); }
     });
+    paintSel();
   }
 
   function renderPager() {
     App.Table.pager($('#pager'), {
-      page: data.filters.page, pages: data.pages, total: data.total, perPage: state.per_page, perPageOptions: [10, 25, 50, 100], noun: 'mutasi',
+      page: data.filters.page, pages: data.pages, total: data.total, perPage: state.per_page, perPageOptions: [10, 25, 50, 100], noun: 'baris',
       onPage: function (p) { state.page = p; load(); },
       onPerPage: function (n) { state.per_page = n; state.page = 1; load(); }
     });
@@ -226,7 +275,7 @@
   /* ---------- filter ---------- */
   function bind(c, key, num) { c.addEventListener('change', function () { state[key] = num ? (parseInt(c.value, 10) || 0) : c.value; state.page = 1; load(); }); }
   ctl.q.addEventListener('input', App.debounce(function () { state.q = ctl.q.value.trim(); state.page = 1; load(); }, 260));
-  $('#filters').addEventListener('submit', function (e) { e.preventDefault(); });
+  $('#filters').addEventListener('submit', function (e) { e.preventDefault(); state.q = ctl.q.value.trim(); state.page = 1; load(); });
   bind(ctl.account, 'account', true); bind(ctl.dir, 'dir'); bind(ctl.src, 'src'); bind(ctl.category, 'category'); bind(ctl.from, 'from'); bind(ctl.to, 'to');
   $$('.chip[data-range]').forEach(function (c) {
     c.addEventListener('click', function () {
@@ -235,9 +284,8 @@
       state.from = iso(from); state.to = iso(t); ctl.from.value = state.from; ctl.to.value = state.to; state.page = 1; load();
     });
   });
-  var toolbar = $('#filters'), toggle = $('#f-toggle');
-  toggle.addEventListener('click', function () { var open = !toolbar.classList.contains('is-open'); toolbar.classList.toggle('is-open', open); toggle.setAttribute('aria-expanded', String(open)); });
-  if (filterCount() > 0) { toolbar.classList.add('is-open'); toggle.setAttribute('aria-expanded', 'true'); }
+  var adv = $('#f-adv'); if (filterCount() > 0) { adv.open = true; }
+  $('#sort-date').addEventListener('click', function () { state.order = state.order === 'asc' ? 'desc' : 'asc'; state.page = 1; load(); });
   $('#f-reset').addEventListener('click', function () {
     state.q = ''; state.account = 0; state.dir = ''; state.src = ''; state.category = ''; state.from = ''; state.to = ''; state.page = 1;
     syncControls(); load(); ctl.q.focus();

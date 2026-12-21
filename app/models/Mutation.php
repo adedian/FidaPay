@@ -74,6 +74,18 @@ final class Mutation
     {
         $w = ['1 = 1'];
         $p = [];
+        if (!empty($f['sel'])) {   // baris terpilih: hanya yang dipilih, filter lain diabaikan
+            $or = [];
+            foreach (['pay', 'mut', 'adj'] as $src) {
+                if (!empty($f['sel'][$src])) {
+                    $ids = array_map('intval', $f['sel'][$src]);
+                    $or[] = '(t.src = ? AND t.ref_id IN (' . implode(',', array_fill(0, count($ids), '?')) . '))';
+                    $p[] = $src;
+                    array_push($p, ...$ids);
+                }
+            }
+            return [implode(' OR ', $or) ?: '1 = 0', $p];
+        }
         if (($f['account'] ?? 0) > 0) {
             $w[] = 't.account_id = ?';
             $p[] = (int) $f['account'];

@@ -38,12 +38,33 @@
     if (opts.addHref) { add.href = opts.addHref; }
 
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cur = 0;   // baris aktif bila tabel muat seluruhnya (mode "antar baris")
     function step() { return Math.max(200, Math.round(scroller.clientWidth * 0.8)); }
-    function go(dir) { scroller.scrollBy({ left: dir * step(), behavior: reduced ? 'auto' : 'smooth' }); }
+    function rows() { return Array.prototype.filter.call(scroller.querySelectorAll('tbody tr'), function (r) { return !r.hidden && r.offsetParent !== null; }); }
+    function overflowX() { return scroller.scrollWidth - scroller.clientWidth > 2; }
+    /* Dua mode: (1) tabel lebih lebar dari kotaknya -> geser mendatar; (2) tabel muat tetapi ada lebih dari satu data -> pindah antar baris
+       (baris aktif ditandai dan digulirkan ke tampilan), jadi Geser Kiri/Kanan tetap berfungsi saat data lebih dari satu. */
+    function go(dir) {
+      if (overflowX()) { scroller.scrollBy({ left: dir * step(), behavior: reduced ? 'auto' : 'smooth' }); return; }
+      var rs = rows(); if (rs.length < 2) { return; }
+      cur = Math.max(0, Math.min(rs.length - 1, cur + dir));
+      state();
+      rs[cur].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    }
     left.addEventListener('click', function () { go(-1); });
     right.addEventListener('click', function () { go(1); });
 
     function state() {
+      var rs = rows(), rowMode = !overflowX() && rs.length > 1;
+      Array.prototype.forEach.call(scroller.querySelectorAll('tr.is-current'), function (r) { r.classList.remove('is-current'); });
+      if (rowMode) {
+        cur = Math.max(0, Math.min(rs.length - 1, cur));
+        rs[cur].classList.add('is-current');
+        left.disabled = cur <= 0; right.disabled = cur >= rs.length - 1;
+        left.title = left.disabled ? 'Sudah di data pertama' : 'Data sebelumnya (' + cur + ' dari ' + rs.length + ')';
+        right.title = right.disabled ? 'Sudah di data terakhir' : 'Data berikutnya (' + (cur + 2) + ' dari ' + rs.length + ')';
+        return;
+      }
       var max = scroller.scrollWidth - scroller.clientWidth, x = Math.round(scroller.scrollLeft);
       var can = max > 2;
       left.disabled = !can || x <= 1;
@@ -57,7 +78,8 @@
     scroller.addEventListener('scroll', state, { passive: true });
     window.addEventListener('resize', state);
     if (typeof ResizeObserver !== 'undefined') { new ResizeObserver(state).observe(scroller); }
-    // papan ketik: panah kiri/kanan pada tabel yang difokuskan menggeser detail
+    if (typeof MutationObserver !== 'undefined') { new MutationObserver(function () { state(); }).observe(scroller, { childList: true, subtree: true }); }
+    // papan ketik: panah kiri/kanan pada tabel yang difokuskan menggeser detail (atau pindah antar baris)
     if (!scroller.hasAttribute('tabindex')) { scroller.tabIndex = 0; scroller.setAttribute('role', 'region'); scroller.setAttribute('aria-label', opts.label || 'Detail (dapat digeser)'); }
 
     var api = {

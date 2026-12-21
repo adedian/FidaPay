@@ -3,17 +3,13 @@
 $this->set('title', 'Mutasi');
 $this->set('heading', 'Mutasi');
 $this->set('lead', 'Pemasukan dan pengeluaran tiap kas/rekening, dimulai dari saldo awal. Pembayaran santri masuk otomatis; pemasukan/pengeluaran lain dicatat di sini.');
+$this->set('bodyClass', 'mut-fit');   // layar lebar: halaman diam, hanya baris tabel yang bergulir (seperti Mutasi Bank di Cashflow)
 
 $this->section('topbar'); ?>
 <span class="sync" data-sync><span class="sync-dot"></span><span class="sync-label">Terhubung</span></span>
 <?php $this->endSection();
 
 $this->section('actions'); ?>
-    <a class="btn btn-secondary" id="btn-print-mut" href="<?= e(url('/print/mutasi')) ?>" title="Pratinjau cetak sesuai filter yang sedang dipakai"><?= icon('printer') ?>Cetak</a>
-<?php if ($initial['can_export']): ?>
-    <a class="btn btn-secondary" id="btn-export-xlsx" href="<?= e(url('/api/mutations/export?format=xlsx')) ?>" title="Unduh sesuai filter yang sedang dipakai"><?= icon('download') ?>Excel</a>
-    <a class="btn btn-secondary" id="btn-export-pdf" href="<?= e(url('/api/mutations/export?format=pdf')) ?>" title="Unduh sesuai filter yang sedang dipakai"><?= icon('download') ?>PDF</a>
-<?php endif; ?>
 <?php if ($initial['can_create'] && $initial['ready']): ?>
     <button type="button" class="btn btn-secondary" id="btn-out"><?= icon('arrow-up-right') ?>Pengeluaran</button>
     <button type="button" class="btn btn-primary" id="btn-in"><?= icon('arrow-down-left') ?>Pemasukan</button>
@@ -26,12 +22,12 @@ $this->endSection(); ?>
 
 <section class="mut-accounts" id="mut-accounts" aria-label="Saldo kas dan rekening"></section>
 
-<form class="toolbar" id="filters" role="search" autocomplete="off">
+<form class="toolbar mut-filters mut-pin" id="filters" role="search" autocomplete="off">
     <div class="field field-grow">
         <label class="label" for="f-q">Cari</label>
         <div class="input-icon">
             <?= icon('search') ?>
-            <input class="input" type="search" id="f-q" placeholder="Keterangan, pihak, no. bukti, atau no. referensi" maxlength="100">
+            <input class="input" type="search" id="f-q" placeholder="Keterangan, pihak, no. bukti, no. referensi…" maxlength="100">
         </div>
     </div>
     <div class="field">
@@ -42,18 +38,6 @@ $this->endSection(); ?>
         </select>
     </div>
     <div class="field">
-        <label class="label" for="f-dir">Jenis</label>
-        <select class="select" id="f-dir">
-            <option value="">Masuk &amp; Keluar</option>
-            <option value="in">Masuk</option>
-            <option value="out">Keluar</option>
-        </select>
-    </div>
-    <button type="button" class="btn btn-secondary toolbar-toggle" id="f-toggle" aria-expanded="false" aria-controls="f-more">
-        <?= icon('filter') ?><span>Filter lainnya</span><span class="badge badge-gold" id="f-count" hidden></span>
-    </button>
-    <div class="toolbar-more" id="f-more">
-    <div class="field">
         <label class="label" for="f-src">Sumber</label>
         <select class="select" id="f-src">
             <option value="">Semua</option>
@@ -62,51 +46,79 @@ $this->endSection(); ?>
             <option value="adj">Penyesuaian saldo</option>
         </select>
     </div>
-    <div class="field">
-        <label class="label" for="f-category">Kategori</label>
-        <select class="select" id="f-category">
-            <option value="">Semua</option>
-            <?php foreach ($initial['categories']['filter'] as $c): ?><option value="<?= e($c) ?>"><?= e($c) ?></option><?php endforeach; ?>
-        </select>
+    <div class="mut-apply">
+        <button type="submit" class="btn btn-primary" id="f-apply">Terapkan</button>
+        <button type="button" class="btn btn-secondary" id="f-reset">Reset</button>
     </div>
-    <div class="field">
-        <label class="label" for="f-from">Tanggal dari</label>
-        <input class="input" type="date" id="f-from" max="<?= e($initial['today']) ?>">
-    </div>
-    <div class="field">
-        <label class="label" for="f-to">Sampai</label>
-        <input class="input" type="date" id="f-to" max="<?= e($initial['today']) ?>">
-    </div>
-    <div class="toolbar-actions">
-        <div class="chips" role="group" aria-label="Rentang tanggal cepat">
-            <button type="button" class="chip" data-range="today">Hari ini</button>
-            <button type="button" class="chip" data-range="week">7 hari</button>
-            <button type="button" class="chip" data-range="month">Bulan ini</button>
+    <details class="mut-adv" id="f-adv">
+        <summary class="btn btn-ghost btn-sm"><?= icon('filter') ?><span>Filter lanjutan</span><span class="badge badge-gold" id="f-count" hidden></span></summary>
+        <div class="mut-adv-body">
+            <div class="field">
+                <label class="label" for="f-dir">Jenis</label>
+                <select class="select" id="f-dir">
+                    <option value="">Masuk &amp; Keluar</option>
+                    <option value="in">Mutasi Masuk (debit)</option>
+                    <option value="out">Mutasi Keluar (kredit)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="f-category">Kategori</label>
+                <select class="select" id="f-category">
+                    <option value="">Semua</option>
+                    <?php foreach ($initial['categories']['filter'] as $c): ?><option value="<?= e($c) ?>"><?= e($c) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="f-from">Dari</label>
+                <input class="input" type="date" id="f-from" max="<?= e($initial['today']) ?>">
+            </div>
+            <div class="field">
+                <label class="label" for="f-to">Sampai</label>
+                <input class="input" type="date" id="f-to" max="<?= e($initial['today']) ?>">
+            </div>
+            <div class="chips" role="group" aria-label="Rentang tanggal cepat">
+                <button type="button" class="chip" data-range="today">Hari ini</button>
+                <button type="button" class="chip" data-range="week">7 hari</button>
+                <button type="button" class="chip" data-range="month">Bulan ini</button>
+            </div>
         </div>
-        <button type="button" class="btn btn-ghost" id="f-reset">Atur ulang</button>
-    </div>
-    </div>
+    </details>
 </form>
 
-<div class="grid grid-4 hist-stats" aria-label="Ringkasan sesuai filter">
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('wallet') ?><span id="s-open-label">Saldo Awal</span></div><div class="stat-value" id="s-open"></div></div>
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('arrow-down-left') ?>Total Masuk</div><div class="stat-value is-masuk" id="s-in"></div></div>
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('arrow-up-right') ?>Total Keluar</div><div class="stat-value is-keluar" id="s-out"></div></div>
-    <div class="stat stat--compact"><div class="stat-label"><?= icon('banknote') ?><span id="s-close-label">Saldo Akhir</span></div><div class="stat-value" id="s-close"></div></div>
-</div>
-
-<section class="card card-flush mt-4" aria-label="Daftar mutasi">
+<section class="card card-flush mut-results" id="mut-results" aria-label="Daftar mutasi">
+    <div class="mut-head">
+        <div class="mut-head-title">
+            <h2>Hasil</h2>
+            <div class="mut-sum muted" id="mut-sum" aria-live="polite"></div>
+        </div>
+        <div class="mut-tools">
+            <span class="mut-selbar">
+                <span class="mut-sel-count" id="sel-count" aria-live="polite"></span>
+                <button type="button" class="mut-sel-clear" id="sel-clear" hidden>Hapus pilihan</button>
+                <a class="btn btn-secondary btn-sm" id="btn-print-sel" href="#" aria-disabled="true" title="Centang baris pada tabel, lalu cetak baris yang dipilih"><?= icon('printer') ?>Cetak Detail</a>
+            </span>
+            <a class="btn btn-secondary btn-sm" id="btn-print-mut" href="<?= e(url('/print/mutasi')) ?>" title="Pratinjau cetak sesuai filter yang sedang dipakai"><?= icon('printer') ?>Cetak</a>
+            <?php if ($initial['can_export']): ?>
+            <a class="btn btn-secondary btn-sm" id="btn-export-xlsx" href="<?= e(url('/api/mutations/export?format=xlsx')) ?>" title="Unduh sesuai filter yang sedang dipakai"><?= icon('download') ?>Excel</a>
+            <a class="btn btn-secondary btn-sm" id="btn-export-pdf" href="<?= e(url('/api/mutations/export?format=pdf')) ?>" title="Unduh sesuai filter yang sedang dipakai"><?= icon('download') ?>PDF</a>
+            <?php endif; ?>
+        </div>
+    </div>
     <div class="table-wrap" id="table-wrap">
         <table class="table table-stack mut-list">
             <thead id="thead"><tr>
-                <th data-stack="title">Tanggal</th>
-                <th>No. Bukti</th>
-                <th>Kas / Rekening</th>
-                <th data-stack="full">Keterangan</th>
-                <th class="num">Masuk</th>
-                <th class="num">Keluar</th>
-                <th class="num">Saldo Akhir</th>
-                <th class="col-actions" data-stack="actions"><span class="sr-only">Aksi</span></th>
+                <th class="c-sel" data-stack="check"><input type="checkbox" id="sel-all" class="mut-check" aria-label="Pilih semua baris di halaman ini"></th>
+                <th class="c-tgl" data-stack="title"><button type="button" class="th-sort" id="sort-date" title="Urutkan menurut tanggal"><span>Tgl</span></button></th>
+                <th class="c-code">Nomor Bukti</th>
+                <th class="c-party">Pihak</th>
+                <th class="c-desc" data-stack="full">Keterangan</th>
+                <th class="c-cat">Kategori</th>
+                <th class="c-ref">No. Lampiran</th>
+                <th class="c-note">Catatan</th>
+                <th class="num c-deb" title="Debit = uang masuk">Debit</th>
+                <th class="num c-kre" title="Kredit = uang keluar">Kredit</th>
+                <th class="num c-sal">Saldo Akhir</th>
+                <th class="col-actions c-act" data-stack="actions"><span class="sr-only">Aksi</span></th>
             </tr></thead>
             <tbody id="tbody"></tbody>
         </table>

@@ -131,7 +131,8 @@ final class PrintController extends Controller
         $bank = $f['account'] > 0 ? BankAccount::find($f['account']) : null;
         $user = Auth::user();
 
-        $hidden = array_filter(['q' => $f['q'], 'account' => $f['account'] ?: '', 'dir' => $f['dir'], 'src' => $f['src'], 'category' => $f['category']], static fn ($v) => $v !== '');
+        $hidden = array_filter(['q' => $f['q'], 'account' => $f['account'] ?: '', 'dir' => $f['dir'], 'src' => $f['src'], 'category' => $f['category'],
+            'sel' => (string) $request->query('sel', '')], static fn ($v) => $v !== '');
         return $this->view('print/mutasi', [
             'f'         => $f,
             'rows'      => $rows,
