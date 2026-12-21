@@ -117,7 +117,7 @@
 .user-role { font-size: var(--text-xs); color: var(--muted); }
 
 /* ---------- Konten ---------- */
-.content { flex: 1; width: 100%; max-width: var(--content-max); margin-inline: auto; padding: var(--space-8) var(--space-8) var(--space-16); }
+.content { flex: 1; width: 100%; max-width: var(--content-max); margin-inline: auto; padding: var(--space-8) var(--space-6) var(--space-16); }
 .app-credit { padding: var(--space-4) var(--space-8); text-align: center; font-size: var(--text-sm); color: var(--muted); border-top: 1px solid var(--line); }
 .app-credit strong { color: var(--green-900); font-weight: 600; }
 .page { animation: page-in .24s var(--ease) both; }

@@ -86,7 +86,7 @@
   /* --- Layout --- */
   --sidebar-w: 280px;
   --topbar-h: 64px;
-  --content-max: 1320px;
+  --content-max: none;
   --control-h: 2.625rem;      /* 42px */
   --control-h-sm: 2rem;       /* 32px */
   --control-h-lg: 3rem;       /* 48px */
