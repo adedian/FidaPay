@@ -81,8 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Username admin 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.';
     } elseif ($v['aname'] === '' || mb_strlen($v['aname']) > 100) {
         $error = 'Nama admin wajib diisi (maks. 100 karakter).';
-    } elseif (strlen($v['apass']) < 8 || strlen($v['apass']) > 72 || $v['apass'] === $v['auser']) {
-        $error = 'Kata sandi admin 8–72 karakter dan tidak boleh sama dengan username.';
+    } elseif ($v['apass'] === '' || strlen($v['apass']) > 72) {
+        $error = 'Kata sandi admin wajib diisi, maksimal 72 karakter.';
     } elseif ($v['apass'] !== $v['apass2']) {
         $error = 'Konfirmasi kata sandi admin tidak sama.';
     } else {
@@ -153,6 +153,6 @@ page('Formulir',
     . '<h2>Akun admin aplikasi</h2>'
     . $in('aname', 'Nama lengkap', $v['aname'])
     . $in('auser', 'Username', $v['auser'], 'text', 'Huruf kecil, angka, titik, garis bawah, strip.')
-    . $in('apass', 'Kata sandi admin', '', 'password', 'Minimal 8 karakter.')
+    . $in('apass', 'Kata sandi admin', '', 'password', 'Bebas: boleh angka saja atau huruf saja.')
     . $in('apass2', 'Ulangi kata sandi admin', '', 'password')
     . '<button type="submit">Pasang sekarang</button></form>');

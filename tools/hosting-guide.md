@@ -27,7 +27,7 @@ Nama menu di panel dapat sedikit berbeda dari tulisan di bawah.
    ```
    Bila berkas bertitik tidak tampak: FileZilla → *Server → Force showing hidden files*.
 3. **PHP**: pilih PHP **8.0 atau lebih baru** (panel → *PHP Config* / pemilih versi PHP).
-4. **Pasang**: buka `https://DOMAIN-ANDA/install.php`. Isi **kode pemasangan** (dari `AKUN-AWAL.local.txt`), data database (langkah 1), dan akun admin pilihan Anda (kata sandi min. 8 karakter). Tekan **Pasang sekarang**. Tabel dibuat dan koneksi tersimpan otomatis.
+4. **Pasang**: buka `https://DOMAIN-ANDA/install.php`. Isi **kode pemasangan** (dari `AKUN-AWAL.local.txt`), data database (langkah 1), dan akun admin pilihan Anda (kata sandi bebas, boleh angka saja atau huruf saja). Tekan **Pasang sekarang**. Tabel dibuat dan koneksi tersimpan otomatis.
 5. **Hapus `public/install.php`** dari hosting (FTP). Halaman itu sudah terkunci setelah berhasil, tetapi berkasnya tidak diperlukan lagi.
 6. **HTTPS**: aktifkan *Free SSL Certificate* di area klien, lalu buka situs lewat `https://`.
 7. Masuk dengan akun admin yang Anda buat → menu *Pengaturan* untuk nama lembaga & logo → menu *Pengguna* untuk akun lain.

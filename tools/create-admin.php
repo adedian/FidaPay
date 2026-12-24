@@ -50,9 +50,9 @@ if ($name === '' || mb_strlen($name) > 100) {
     exit(1);
 }
 
-$password = askPassword('Kata sandi (min. 8 karakter)');
-if (strlen($password) < 8 || strlen($password) > 72 || $password === $username) {
-    fwrite(STDERR, "Kata sandi 8–72 byte dan tidak boleh sama dengan username.\n");
+$password = askPassword('Kata sandi');
+if ($password === '' || strlen($password) > 72) { // 72 byte = batas bcrypt
+    fwrite(STDERR, "Kata sandi wajib diisi, maksimal 72 byte.\n");
     exit(1);
 }
 
